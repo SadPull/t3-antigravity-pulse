@@ -1,0 +1,7 @@
+_tmp/
+dist/
+__pycache__/
+*.pyc
+_upstream_release_notes.md
+.DS_Store
+Thumbs.db

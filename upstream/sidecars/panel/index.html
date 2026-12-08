@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Antigravity Dashboard</title>
+  <link rel="stylesheet" href="/theme.css?v=sidebar-layout-4">
+  <link rel="stylesheet" href="/styles.css?v=sidebar-layout-4">
+  <script src="/preload.js"></script>
+  <script defer src="/app.js?v=sidebar-layout-4"></script>
+</head>
+<body>
+  <svg class="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <radialGradient id="gem-red" cx="50%" cy="6%" r="62%"><stop offset="0%" stop-color="#EA4335"/><stop offset="72%" stop-color="#EA4335" stop-opacity="0"/></radialGradient>
+      <radialGradient id="gem-yellow" cx="6%" cy="50%" r="62%"><stop offset="0%" stop-color="#FBBC04"/><stop offset="72%" stop-color="#FBBC04" stop-opacity="0"/></radialGradient>
+      <radialGradient id="gem-green" cx="50%" cy="94%" r="62%"><stop offset="0%" stop-color="#34A853"/><stop offset="72%" stop-color="#34A853" stop-opacity="0"/></radialGradient>
+      <radialGradient id="gem-blue" cx="94%" cy="50%" r="68%"><stop offset="0%" stop-color="#4285F4"/><stop offset="78%" stop-color="#4285F4" stop-opacity="0"/></radialGradient>
+    </defs>
+    <symbol id="gauge" viewBox="0 0 16 16"><path d="M3 12a6 6 0 1 1 10 0M8 9l3-4"/></symbol>
+    <symbol id="cache" viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 2 10 2 10 0V4M3 8c0 2 10 2 10 0"/></symbol>
+    <symbol id="clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.7v3.6l2.3 1.4"/></symbol>
+    <symbol id="calendar" viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M5 2v3m6-3v3M3 7h10"/></symbol>
+    <symbol id="refresh" viewBox="0 0 16 16"><path d="M12.8 6a5.1 5.1 0 1 0 .1 4M12.8 2.5V6H9.2"/></symbol>
+    <symbol id="pulse" viewBox="0 0 16 16"><path d="M1 8h4l2-5 3 10 2-5h3"/></symbol>
+    <symbol id="bolt" viewBox="0 0 16 16"><path d="M9.5 1.3 3.9 8.7h3.9L6.5 14.7l5.6-7.4H8.2Z"/></symbol>
+    <symbol id="brand-gemini" viewBox="0 0 24 24">
+      <path d="M12 1C12.8 6.8 17.2 11.2 23 12C17.2 12.8 12.8 17.2 12 23C11.2 17.2 6.8 12.8 1 12C6.8 11.2 11.2 6.8 12 1Z" fill="#4285F4"/>
+      <path d="M12 1C12.8 6.8 17.2 11.2 23 12C17.2 12.8 12.8 17.2 12 23C11.2 17.2 6.8 12.8 1 12C6.8 11.2 11.2 6.8 12 1Z" fill="url(#gem-red)"/>
+      <path d="M12 1C12.8 6.8 17.2 11.2 23 12C17.2 12.8 12.8 17.2 12 23C11.2 17.2 6.8 12.8 1 12C6.8 11.2 11.2 6.8 12 1Z" fill="url(#gem-yellow)"/>
+      <path d="M12 1C12.8 6.8 17.2 11.2 23 12C17.2 12.8 12.8 17.2 12 23C11.2 17.2 6.8 12.8 1 12C6.8 11.2 11.2 6.8 12 1Z" fill="url(#gem-green)"/>
+      <path d="M12 1C12.8 6.8 17.2 11.2 23 12C17.2 12.8 12.8 17.2 12 23C11.2 17.2 6.8 12.8 1 12C6.8 11.2 11.2 6.8 12 1Z" fill="url(#gem-blue)"/>
+    </symbol>
+    <symbol id="brand-claude" viewBox="0 0 24 24">
+      <g stroke="#D97757" stroke-width="2.1" stroke-linecap="round">
+        <line x1="12" y1="2.2" x2="12" y2="21.8"/>
+        <line x1="2.2" y1="12" x2="21.8" y2="12"/>
+        <line x1="5.1" y1="5.1" x2="18.9" y2="18.9"/>
+        <line x1="18.9" y1="5.1" x2="5.1" y2="18.9"/>
+        <line x1="8.2" y1="3" x2="15.8" y2="21"/>
+        <line x1="21" y1="8.2" x2="3" y2="15.8"/>
+      </g>
+    </symbol>
+    <symbol id="brand-openai" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3.4"/>
+        <path d="M12 3.2a4.6 4.6 0 0 1 4.4 3.2A4.6 4.6 0 0 1 19.6 14a4.6 4.6 0 0 1-3.2 6.8A4.6 4.6 0 0 1 7.6 17.6 4.6 4.6 0 0 1 4.4 10 4.6 4.6 0 0 1 12 3.2Z"/>
+      </g>
+    </symbol>
+    <symbol id="brand-generic" viewBox="0 0 24 24">
+      <path d="M12 3L14.5 9.5L21 12L14.5 14.5L12 21L9.5 14.5L3 12L9.5 9.5Z" fill="currentColor" opacity="0.55"/>
+    </symbol>
+  </svg>
+  <div class="panel-wp-backdrop" id="panel-wp-backdrop" aria-hidden="true"><div class="panel-wp-image" id="panel-wp-image"></div><div class="panel-wp-scrim" id="panel-wp-scrim"></div></div>
+  <main class="widget" data-i18n-aria="strip" aria-label="Antigravity Dashboard statistics">
+    <div class="panel-sticky-head" id="panel-sticky-head">
+      <header class="widget-header">
+        <div class="brand"><svg class="icon"><use href="#pulse"/></svg><span id="panel-name">Antigravity Dashboard</span><span class="connection-dot" id="connection-dot"></span><span class="version-tag" id="panel-version" hidden></span></div>
+        <div class="header-controls">
+          <label class="sr-only" for="quota-group"><span data-i18n="group">Quota group</span></label>
+          <button class="icon-button" id="panel-appearance-toggle" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel-appearance-popover" data-i18n="panelThemeButton" data-i18n-aria="panelAppearance" aria-label="Panel theme &amp; wallpaper" title="Panel theme &amp; wallpaper">Theme</button><button class="icon-button" id="host-i18n-toggle" type="button" data-host-i18n-toggle="true" aria-pressed="false" aria-label="Host UI Chinese" title="Enable Host UI Chinese">汉</button><button class="icon-button" id="language-toggle" type="button" data-i18n-aria="language" aria-label="Language" title="Switch to Chinese">EN</button><select id="quota-group" data-i18n-aria="group" aria-label="Quota group"><option value=""><span data-i18n="loadingQuota">Loading quota…</span></option></select>
+          <button class="icon-button" id="refresh-button" type="button" data-i18n-aria="refreshStats" aria-label="Refresh statistics" title="Refresh statistics"><svg class="icon"><use href="#refresh"/></svg></button>
+        </div>
+      </header>
+      <div class="panel-subbar">
+        <div class="panel-view-switch" role="tablist" data-i18n-aria="panelViewSwitch" aria-label="Panel view">
+          <button class="panel-view-tab" id="view-session-tab" type="button" role="tab" data-panel-view="session" aria-selected="true" tabindex="0" data-i18n="panelViewSession">Session</button>
+          <button class="panel-view-tab" id="view-sessions-tab" type="button" role="tab" data-panel-view="sessions" aria-selected="false" tabindex="-1" data-i18n="panelViewSessions">Sessions</button>
+          <button class="panel-view-tab" id="view-requests-tab" type="button" role="tab" data-panel-view="requests" aria-selected="false" tabindex="-1" data-i18n="panelViewRequests">Requests</button>
+          <button class="panel-view-tab" id="view-insights-tab" type="button" role="tab" data-panel-view="insights" aria-selected="false" tabindex="-1" data-i18n="panelViewInsights">Insights</button>
+          <button class="panel-view-tab" id="view-models-tab" type="button" role="tab" data-panel-view="models" aria-selected="false" tabindex="-1" data-i18n="panelViewModels">By model</button>
+        </div>
+        <div class="sampled-model">
+          <span class="sr-only" data-i18n="contextModel">Sampled model</span>
+          <button class="route-pill" id="strip-route-pill" type="button" hidden></button>
+          <span id="strip-model">—</span>
+          <button class="mini-pill-btn" id="strip-session-reset" type="button" data-i18n-aria="panelResetSession" hidden>×</button>
+          <span class="credits-badge" id="account-credits-badge" hidden></span>
+        </div>
+      </div>
+    </div>
+    <section class="session-usage-overview" id="session-usage-overview" hidden>
+      <div class="usage-overview-head">
+        <span class="usage-overview-title" id="session-usage-scope-label" data-i18n="usageOverviewTitle">Token usage</span>
+        <button type="button" class="usage-overview-link" id="open-panel-models"><span data-i18n="panelViewModels">By model</span><span aria-hidden="true">›</span></button>
+      </div>
+      <div class="usage-overview-grid">
+        <div class="usage-overview-cell" id="panel-usage-today-cell"><span class="usage-overview-label" data-i18n="usageToday">Today</span><span class="usage-overview-val"><strong id="panel-usage-today">—</strong><span class="stat-unit" id="panel-usage-today-unit"> tok</span></span></div>
+        <div class="usage-overview-cell" id="panel-usage-week-cell"><span class="usage-overview-label" data-i18n="usageWeek">This week</span><span class="usage-overview-val"><strong id="panel-usage-week">—</strong><span class="stat-unit" id="panel-usage-week-unit"> tok</span></span></div>
+        <div class="usage-overview-cell" id="panel-usage-month-cell"><span class="usage-overview-label" data-i18n="usageMonth">This month</span><span class="usage-overview-val"><strong id="panel-usage-month">—</strong><span class="stat-unit" id="panel-usage-month-unit"> tok</span></span></div>
+        <div class="usage-overview-cell" id="panel-usage-total-cell"><span class="usage-overview-label" data-i18n="usageTotal">All time</span><span class="usage-overview-val"><strong id="panel-usage-total">—</strong><span class="stat-unit" id="panel-usage-total-unit"> tok</span></span></div>
+      </div>
+    </section>
+    <nav class="status-strip" id="session-status-strip" role="tablist" data-i18n-aria="panelDetails" aria-label="Metric details">
+      <button class="metric-chip" id="speed-tab" type="button" role="tab" data-card="speed" aria-controls="speed-card" aria-selected="true" tabindex="0">
+        <span class="metric-label"><svg class="icon"><use id="speed-tab-icon" href="#gauge"/></svg><span data-i18n="panelSpeed">Speed</span></span>
+        <span class="chip-primary"><strong id="strip-tps">—</strong><span class="unit">tok/s</span></span><span class="chip-secondary" id="session-steps">—</span>
+      </button>
+      <button class="metric-chip" id="cache-tab" type="button" role="tab" data-card="cache" aria-controls="cache-card" aria-selected="false" tabindex="-1">
+        <span class="metric-label"><svg class="icon"><use href="#cache"/></svg><span data-i18n="panelSessionToken">Session Token</span></span>
+        <span class="chip-primary"><strong id="strip-cache-total"><span id="strip-cache-total-num">—</span><span class="unit"> tok</span></strong></span><span class="chip-secondary"><span data-i18n="cache">Cache hit</span> <span id="strip-cache">—</span></span>
+      </button>
+      <button class="metric-chip" id="quota-tab" type="button" role="tab" data-card="quota" aria-controls="quota-card" aria-selected="false" tabindex="-1">
+        <span class="metric-label"><svg class="icon"><use href="#clock"/></svg><span data-i18n="panelQuota">Quota</span></span>
+        <span class="chip-primary"><strong id="strip-quota">—</strong><span class="unit" id="strip-quota-unit">5h</span></span><span class="chip-secondary" id="strip-quota-sub">—</span>
+      </button>
+      <button class="metric-chip" id="context-tab" type="button" role="tab" data-card="context" aria-controls="context-card" aria-selected="false" tabindex="-1">
+        <span class="metric-label"><svg class="icon"><use href="#gauge"/></svg><span data-i18n="panelContext">Context</span></span>
+        <span class="chip-primary"><strong id="strip-context">—</strong><span class="unit" data-i18n="panelUsed">used</span></span><span class="chip-secondary" id="strip-context-size">—</span>
+      </button>
+    </nav>
+    <section class="card-stage" id="session-card-stage" data-i18n-aria="panelDetails" aria-label="Metric details">
+      <article class="detail-card" id="speed-card" role="tabpanel" tabindex="0" aria-labelledby="speed-tab">
+        <div class="hero-row" id="speed-hero-row">
+          <div class="hero-main" id="speed-hero-main">
+            <div class="hero-label"><svg class="icon"><use id="speed-hero-icon" href="#gauge"/></svg><span data-i18n="latestSpeed">Latest decode</span></div>
+            <div class="hero-rate-wrap">
+              <div class="hero-value"><strong id="latest-tps">—</strong><span class="hero-unit" id="panel-latest-unit">tok/s</span></div>
+              <div class="hero-sub" id="latest-sub" hidden></div>
+            </div>
+          </div>
+          <svg class="panel-speed-trail" id="panel-speed-trail" viewBox="0 0 120 44" aria-hidden="true"></svg>
+          <div class="style-toggle" role="group" data-i18n-aria="speedStyle" aria-label="Speed card style"><button class="style-toggle-button" type="button" id="speed-style-minimal" data-speed-style-choice="minimal"><svg class="icon"><use href="#pulse"/></svg></button><button class="style-toggle-button" type="button" id="speed-style-bolt" data-speed-style-choice="bolt"><svg class="icon"><use href="#bolt"/></svg></button></div>
+        </div>
+        <dl class="stats-grid speed-stats">
+          <div id="session-speed-cell"><dt><span data-i18n="sessionAvg">Session decode</span></dt><dd><strong id="session-tps">—</strong><span class="stat-unit" id="panel-session-unit"> tok/s</span></dd></div>
+          <div id="e2e-speed-cell"><dt><span data-i18n="e2eSpeed">E2E speed</span></dt><dd><strong id="e2e-tps">—</strong><span class="stat-unit" id="panel-e2e-unit"> tok/s</span></dd></div>
+          <div id="ttft-cell"><dt><span data-i18n="ttftShort">TTFT (P50 / Last)</span></dt><dd><strong id="ttft">—</strong><span class="ttft-latest" id="ttft-latest"></span></dd></div>
+          <div id="peak-speed-cell"><dt><span data-i18n="peakSpeed">Peak decode</span></dt><dd><strong id="peak-tps">—</strong><span class="stat-unit"> tok/s</span></dd></div>
+        </dl>
+        <div class="speed-meta">
+          <div class="speed-meta-row"><span id="speed-times">—</span><span id="token-detail">—</span></div>
+          <div class="speed-meta-row"><span id="model-time" hidden>—</span><span id="tool-time" hidden>—</span><span id="speed-basis-tag"></span><span id="request-count">— samples</span></div>
+        </div>
+      </article>
+      <article class="detail-card" id="cache-card" role="tabpanel" tabindex="0" aria-labelledby="cache-tab" hidden>
+        <div class="hero-row cache-hero">
+          <div class="hero-main">
+            <div class="hero-label"><svg class="icon"><use href="#cache"/></svg><span data-i18n="panelCache">Token · Cache</span></div>
+            <div class="hero-value"><strong id="cache-coverage">—</strong><span class="hero-unit" id="cache-coverage-unit">toks</span><span class="rate-pill"><span class="rate-pill-label" data-i18n="cacheHitRateColon">Cache hit rate:</span><span id="cache-rate">—</span></span></div>
+          </div>
+        </div>
+        <div class="cache-meter" aria-hidden="true"><i id="cache-seg-read"></i><i id="cache-seg-miss"></i><i id="cache-seg-out"></i></div>
+        <dl class="stats-grid cache-stats"><div id="cache-read-cell"><dt data-i18n="cacheRead">Cache read</dt><dd><strong id="cache-read">—</strong><span class="stat-unit" id="cache-read-unit" hidden> toks</span></dd></div><div id="cache-miss-cell"><dt data-i18n="cacheMiss">Uncached input</dt><dd><strong id="cache-miss">—</strong><span class="stat-unit" id="cache-miss-unit" hidden> toks</span></dd></div><div id="cache-output-cell"><dt data-i18n="cacheOutput">Output</dt><dd><strong id="cache-output">—</strong><span class="stat-unit" id="cache-output-unit" hidden> toks</span></dd></div><div class="span-row" id="cache-write-row" hidden><dt data-i18n="cacheWrite">Cache write</dt><dd id="cache-write">—</dd></div><div class="span-row" id="session-cost-row" hidden><dt data-i18n="estimatedCostLabel">Estimated cost</dt><dd id="session-cost-value">—</dd></div><div class="span-row" id="task-own-row" hidden><dt data-i18n="taskOwn">Current agent</dt><dd id="task-own">—</dd></div><div class="span-row" id="task-subagents-row" hidden><dt id="task-subagents-label"></dt><dd id="task-subagents">—</dd></div></dl><p class="card-footnote" id="cache-note" hidden></p>
+        <details class="breakdown-details" id="orchestrator-breakdown" hidden><summary><span id="orch-phase-label"></span><strong class="breakdown-meta" id="orch-phase-meta"></strong></summary><div class="breakdown-body" id="orch-phase-body"></div></details>
+        <details class="breakdown-details" id="orchestration-breakdown" hidden><summary><span id="orch-summary-label"></span><strong class="breakdown-meta" id="orch-summary-meta"></strong></summary><div class="breakdown-body" id="orch-body"></div></details>
+      </article>
+      <article class="detail-card" id="quota-card" role="tabpanel" tabindex="0" aria-labelledby="quota-tab" hidden>
+        <div class="quota-spotlight-head" id="panel-active-group"><i class="spot-dot" aria-hidden="true"></i><strong class="spot-name" id="panel-group-name">—</strong><span class="account-tier-badge" id="panel-account-badge" hidden></span><span class="mini-seg" id="panel-quota-bar-mode" role="group" data-i18n-aria="quotaBarMode" style="margin-left:auto"><button class="mini-seg-btn" type="button" data-quota-bar-mode="remaining" aria-pressed="true" data-i18n="quotaBarRemaining">Left</button><button class="mini-seg-btn" type="button" data-quota-bar-mode="used" aria-pressed="false" data-i18n="quotaBarUsed">Used</button></span><span class="pace-badge" id="panel-quota-pace" hidden><i class="pace-dot" aria-hidden="true"></i><span id="panel-quota-pace-text"></span></span></div>
+        <div class="quota-details">
+      <section class="quota-section" id="five-details" role="region" data-i18n-aria="five" aria-label="Five-hour quota">
+        <div class="quota-line"><span class="quota-name"><svg class="icon"><use href="#clock"/></svg><span data-i18n="five">Five-hour quota</span></span><span class="quota-meta"><span class="reset-countdown" id="five-countdown">—</span></span><strong class="quota-balance" id="five-balance">—</strong></div>
+        <div class="quota-track" role="progressbar" data-i18n-aria="five" aria-label="Five-hour quota remaining" id="five-track"><i class="track-actual" id="five-fill"></i></div>
+        <div class="quota-forecast" id="five-forecast" hidden><span class="forecast-main" id="five-forecast-text"></span><span class="usage-hint" id="five-usage" hidden></span></div>
+        <p class="card-footnote quota-note" id="five-note" hidden></p>
+      </section>
+      <section class="quota-section" id="week-details" role="region" data-i18n-aria="week" aria-label="Weekly quota">
+        <div class="quota-line"><span class="quota-name"><svg class="icon"><use href="#calendar"/></svg><span id="week-quota-title" data-i18n="week">Weekly quota</span></span><span class="quota-meta"><span class="reset-countdown" id="week-countdown">—</span></span><strong class="quota-balance" id="week-balance">—</strong></div>
+        <div class="quota-track" role="progressbar" data-i18n-aria="week" aria-label="Weekly quota remaining" id="week-track"><i class="track-actual" id="week-fill"></i></div>
+        <div class="quota-forecast" id="week-forecast" hidden><span class="forecast-main" id="week-forecast-text"></span><span class="usage-hint" id="week-usage" hidden></span></div>
+        <p class="card-footnote quota-note" id="week-note" hidden></p>
+      </section>
+        </div>
+        <div class="quota-siblings" id="panel-quota-siblings" hidden></div>
+        <details class="breakdown-details account-quotas-details" id="panel-other-accounts" hidden><summary><span id="other-accounts-label"></span><strong class="breakdown-meta" id="other-accounts-meta"></strong></summary><div class="breakdown-body" id="other-accounts-body"></div></details>
+      </article>
+      <article class="detail-card" id="context-card" role="tabpanel" tabindex="0" aria-labelledby="context-tab" hidden>
+        <div class="card-heading"><span><svg class="icon"><use href="#gauge"/></svg><span data-i18n="context">Context window</span></span><span class="context-heading-right"><button class="mini-pill-btn" id="context-audit-toggle" type="button" aria-expanded="false" data-i18n="auditButton" hidden>Audit</button><span class="card-tag" id="context-model">—</span></span></div>
+        <div class="context-hero-row"><strong id="context-summary">—</strong><span class="context-hero-meta"><span id="context-tokens">—</span><span class="context-remaining" id="context-remaining" hidden></span></span></div>
+        <div class="context-submeta-row" id="context-submeta-row" hidden><button type="button" class="context-rounds-pill" id="context-rounds-pill" aria-expanded="false" aria-controls="context-steps-drawer" hidden><span id="context-rounds-pill-text"></span><svg class="rounds-pill-chevron" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5l3-3"/></svg></button><span class="context-compaction-pill" id="context-compaction-pill" hidden></span><span class="context-bloat-pill" id="context-bloat-pill" hidden></span></div>
+        <div class="steps-drawer" id="context-steps-drawer" hidden></div>
+        <div class="quota-track" role="progressbar" data-i18n-aria="context" id="context-track"><i id="context-fill"></i></div>
+        <section class="context-composition" id="panel-context-composition" hidden>
+          <div class="composition-head">
+            <span data-i18n="compositionTitle">Context composition</span>
+            <span class="composition-head-right">
+              <span class="tag" id="panel-composition-source"></span>
+              <span class="mini-seg" role="group" data-i18n-aria="compositionViewToggle">
+                <button class="mini-seg-btn" id="comp-view-pie" type="button" aria-pressed="true" data-i18n="compositionViewPie">Pie</button>
+                <button class="mini-seg-btn" id="comp-view-bar" type="button" aria-pressed="false" data-i18n="compositionViewBar">Bar</button>
+                <button class="mini-seg-btn" id="comp-view-list" type="button" aria-pressed="false" data-i18n="compositionViewList">List</button>
+                <button class="mini-seg-btn" id="comp-view-map" type="button" aria-pressed="false" data-i18n="compositionViewMap">Map</button>
+              </span>
+              <button class="mini-pill-btn" id="comp-copy-report" type="button" data-i18n="compositionCopyReport">Copy /context</button>
+              <button class="mini-pill-btn handoff-trigger-btn" id="comp-handoff-btn" type="button" hidden><span id="comp-handoff-btn-text" data-i18n="handoffButton">Handoff</span><span class="beta-badge">Beta</span></button>
+            </span>
+          </div>
+          <div class="composition-meter" id="panel-composition-meter" aria-hidden="true" hidden></div>
+          <div class="composition-pie-stage" id="panel-composition-pie">
+            <div class="composition-pie-box">
+              <svg class="composition-pie-svg" id="panel-composition-pie-svg" viewBox="0 0 140 140" role="img" data-i18n-aria="compositionTitle"></svg>
+              <div class="composition-pie-readout" id="panel-composition-pie-readout"></div>
+            </div>
+          </div>
+          <div class="composition-matrix" id="panel-composition-matrix" hidden></div>
+          <div class="composition-legend" id="panel-composition-legend"></div>
+          <details class="composition-top-items" id="panel-composition-top" hidden>
+            <summary><span data-i18n="compositionTopItems">Top items</span><strong class="breakdown-meta" id="panel-composition-top-meta"></strong></summary>
+            <div class="composition-top-list" id="panel-composition-top-list"></div>
+          </details>
+          <div class="token-base-drilldown" id="panel-token-base-drilldown" hidden>
+            <button class="drilldown-toggle" id="token-base-toggle" type="button" aria-expanded="false">
+              <span class="drilldown-toggle-left"><svg class="drilldown-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6l-3 3"/></svg><span id="token-base-toggle-label">Rules &amp; skills config</span></span>
+              <span class="drilldown-summary" id="token-base-toggle-summary"></span>
+            </button>
+            <div class="drilldown-body" id="token-base-tree" hidden></div>
+          </div>
+        </section>
+        <section class="context-composition" id="panel-context-trend" hidden>
+          <div class="composition-head">
+            <span data-i18n="trendTitle">Context trend</span>
+            <span class="composition-head-right">
+              <span class="trend-ref-tag" id="panel-trend-ref-200k" hidden>200K ref</span>
+              <span class="tag" id="panel-trend-sample"></span>
+              <span class="mini-seg" role="group" data-i18n-aria="trendModeToggle">
+                <button class="mini-seg-btn" id="trend-mode-total" type="button" aria-pressed="true" data-i18n="trendModeTotal">Total</button>
+                <button class="mini-seg-btn" id="trend-mode-delta" type="button" aria-pressed="false" data-i18n="trendModeDelta">Delta</button>
+              </span>
+            </span>
+          </div>
+          <svg id="panel-trend-svg" viewBox="0 0 280 42" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div class="trend-markers-list" id="panel-trend-markers" hidden></div>
+        </section>
+        <details class="breakdown-details" id="context-breakdown" hidden><summary><span id="ctx-breakdown-label"></span><strong class="breakdown-meta" id="ctx-breakdown-meta"></strong></summary><div class="breakdown-body" id="ctx-breakdown-body"></div></details>
+        <section class="audit-section" id="panel-audit-section" hidden>
+          <div class="audit-head">
+            <div class="audit-tabs" role="tablist" data-i18n-aria="auditTitle">
+              <button class="audit-tab-btn" id="audit-tab-files" type="button" role="tab" data-audit-tab="files" aria-selected="true" data-i18n="auditTabFiles">Files</button>
+              <button class="audit-tab-btn" id="audit-tab-commands" type="button" role="tab" data-audit-tab="commands" aria-selected="false" data-i18n="auditTabCommands">Commands</button>
+              <button class="audit-tab-btn" id="audit-tab-steps" type="button" role="tab" data-audit-tab="steps" aria-selected="false" data-i18n="auditTabSteps">Steps</button>
+            </div>
+            <button class="mini-pill-btn" id="audit-refresh-btn" type="button" data-i18n-aria="refreshStats" aria-label="Refresh statistics">↻</button>
+          </div>
+          <div class="audit-status" id="audit-status" hidden></div>
+          <div class="audit-pane" id="audit-pane-files"></div>
+          <div class="audit-pane" id="audit-pane-commands" hidden></div>
+          <div class="audit-pane" id="audit-pane-steps" hidden>
+            <div class="audit-step-filters" id="audit-step-filters">
+              <button class="mini-pill-btn" type="button" data-step-filter="all" aria-pressed="true" data-i18n="auditFilterAll">All</button>
+              <button class="mini-pill-btn" id="audit-filter-spikes" type="button" data-step-filter="spikes" aria-pressed="false" data-i18n="auditFilterSpikes">Spikes</button>
+              <button class="mini-pill-btn" type="button" data-step-filter="thinking" aria-pressed="false" data-i18n="auditFilterThinking">Thinking</button>
+              <button class="mini-pill-btn" type="button" data-step-filter="tools" aria-pressed="false" data-i18n="auditFilterTools">Tools</button>
+              <button class="mini-pill-btn" type="button" data-step-filter="answer" aria-pressed="false" data-i18n="auditFilterAnswer">Answer</button>
+              <button class="mini-pill-btn" type="button" data-step-filter="user" aria-pressed="false" data-i18n="auditFilterUser">User</button>
+            </div>
+            <div class="audit-steps-list" id="audit-steps-list"></div>
+          </div>
+        </section>
+      </article>
+    </section>
+    <section class="requests-view" id="requests-view" role="tabpanel" aria-labelledby="view-requests-tab" hidden>
+      <div class="requests-card">
+        <div class="requests-toolbar">
+          <div class="requests-stats">
+            <span class="requests-stat-tab is-active">
+              <span data-i18n="panelViewRequests">Requests</span>
+              <span class="requests-stat-pill" id="requests-total-badge">0</span>
+            </span>
+            <span class="requests-stat-tab">
+              <span data-i18n="reqColModel">Model</span>
+              <span class="requests-stat-pill" id="requests-models-badge">0</span>
+            </span>
+          </div>
+          <div class="requests-filters">
+            <div class="req-dd">
+              <button class="req-dd-trigger" id="requests-scope" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="requests-scope-menu">
+                <span class="req-dd-label" id="requests-scope-label" data-i18n="requestsScopeSession">Current session</span>
+                <svg class="req-dd-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+              </button>
+              <div class="req-dd-menu" id="requests-scope-menu" role="listbox" hidden></div>
+            </div>
+            <div class="req-dd">
+              <button class="req-dd-trigger" id="requests-model" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="requests-model-menu">
+                <span class="req-dd-label" id="requests-model-label" data-i18n="requestsAllModels">All models</span>
+                <svg class="req-dd-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+              </button>
+              <div class="req-dd-menu is-wide" id="requests-model-menu" role="listbox" hidden></div>
+            </div>
+            <div class="req-dd">
+              <button class="req-dd-trigger" id="requests-role" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="requests-role-menu">
+                <span class="req-dd-label" id="requests-role-label" data-i18n="requestsAllRoles">All roles</span>
+                <svg class="req-dd-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+              </button>
+              <div class="req-dd-menu" id="requests-role-menu" role="listbox" hidden></div>
+            </div>
+            <button class="requests-icon-btn" id="requests-refresh-btn" type="button" data-i18n-aria="refreshStats" aria-label="Refresh statistics">↻</button>
+          </div>
+        </div>
+        <div class="requests-status" id="requests-status" hidden></div>
+        <div class="requests-table-wrap" id="requests-table-wrap" hidden>
+          <table class="requests-table">
+            <thead>
+              <tr>
+                <th class="col-time" data-i18n="reqColTime">Time</th>
+                <th class="col-model" data-i18n="reqColModel">Model</th>
+                <th class="col-num col-cost" data-i18n="reqColCost">Est. cost</th>
+                <th class="col-num col-input" data-i18n="reqColInput">New input</th>
+                <th class="col-num col-output" data-i18n="reqColOutput">Output</th>
+                <th class="col-num col-cache" data-i18n="reqColCache">Cache hit</th>
+                <th class="col-num col-speed" data-i18n="reqColSpeed">Speed</th>
+                <th class="col-num col-ttft" data-i18n="reqColTtft">TTFT</th>
+              </tr>
+            </thead>
+            <tbody id="requests-tbody"></tbody>
+          </table>
+        </div>
+        <aside class="requests-detail-drawer" id="requests-detail-drawer" hidden>
+          <div class="requests-detail-head">
+            <strong id="requests-detail-title" data-i18n="reqDetailTitle">Request details</strong>
+            <div class="requests-detail-head-actions">
+              <button class="mini-pill-btn" id="requests-inspect-session" type="button" data-i18n="reqInspectSession" hidden>Inspect session</button>
+              <button class="mini-pill-btn" id="requests-detail-close" type="button" data-i18n="reqDetailClose">Close</button>
+            </div>
+          </div>
+          <div class="requests-detail-body" id="requests-detail-body"></div>
+        </aside>
+        <div class="requests-pagination" id="requests-pagination" hidden>
+          <button class="mini-pill-btn" id="requests-prev-btn" type="button" data-i18n="reqPrevPage">Prev</button>
+          <span class="requests-page-info" id="requests-page-info"></span>
+          <button class="mini-pill-btn" id="requests-next-btn" type="button" data-i18n="reqNextPage">Next</button>
+        </div>
+      </div>
+    </section>
+    <section class="usage-panel-view" id="usage-panel-view" role="tabpanel" aria-labelledby="view-models-tab" hidden></section>
+    <section class="insights-view sessions-view" id="sessions-view" role="tabpanel" aria-labelledby="view-sessions-tab" hidden>
+      <div class="insights-toolbar">
+        <input class="insights-search" id="insights-search" type="search" data-i18n-placeholder="insightsSearchPlaceholder" placeholder="Filter sessions…">
+        <select class="insights-select" id="insights-status-filter">
+          <option value="all" data-i18n="insightsAll">All</option>
+          <option value="active" data-i18n="insightsActive">Active</option>
+          <option value="archived" data-i18n="insightsArchived">Archived</option>
+        </select>
+        <select class="insights-select" id="insights-sort">
+          <option value="recent" data-i18n="insightsSortRecent">Recent</option>
+          <option value="tokens" data-i18n="insightsSortTokens">Total tokens</option>
+          <option value="context" data-i18n="insightsSortContext">Context size</option>
+          <option value="cost" data-i18n="insightsSortCost">Estimated cost</option>
+        </select>
+        <button class="mini-pill-btn" id="sessions-refresh-btn" type="button" data-i18n="insightsScan">Rescan</button>
+      </div>
+      <div class="insights-status" id="sessions-status" hidden></div>
+      <div class="insights-panel panel-live-panel" id="panel-live-sessions" hidden>
+        <div class="insights-panel-head"><span class="insights-sessions-head-left panel-live-head-title"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8.5h3l2-5 3 9 2-4h3"/></svg><span data-i18n="liveSessionsTitle">Live running sessions</span></span><span class="tag" id="panel-live-count"></span></div>
+        <div class="panel-live-list" id="panel-live-list"></div>
+      </div>
+      <div class="insights-panel">
+        <div class="insights-panel-head"><span class="insights-sessions-head-left"><span id="insights-sessions-title">Sessions</span></span><span class="tag" id="insights-cache-meta"></span></div>
+        <div class="insights-sessions-list" id="insights-sessions-list"></div>
+        <div class="insights-sessions-foot" id="insights-sessions-foot" hidden></div>
+      </div>
+    </section>
+    <section class="insights-view" id="insights-view" role="tabpanel" aria-labelledby="view-insights-tab" hidden>
+      <div class="insights-toolbar insights-overview-bar">
+        <span class="insights-status" id="insights-overview-meta"></span>
+        <button class="mini-pill-btn" id="insights-refresh-btn" type="button" data-i18n="insightsScan">Rescan</button>
+      </div>
+      <div class="insights-credits-bar" id="insights-credits-bar" hidden></div>
+      <div class="insights-status" id="insights-status" hidden></div>
+      <div class="insights-kpis" id="insights-kpis"></div>
+      <div class="insights-panel" id="insights-7d-section">
+        <div class="insights-panel-head"><span data-i18n="insights7dTitle">Last 7 days</span><span class="tag" id="insights-7d-meta"></span></div>
+        <svg class="insights-7d-svg" id="insights-7d-svg" viewBox="0 0 280 76" aria-hidden="true"></svg>
+      </div>
+      <div class="insights-panel" id="insights-comp-section">
+        <div class="insights-panel-head"><span data-i18n="insightsCompTitle">Token composition</span><span class="tag" id="insights-comp-meta"></span></div>
+        <div class="composition-meter" id="insights-comp-meter" aria-hidden="true"></div>
+        <div class="composition-legend" id="insights-comp-legend"></div>
+      </div>
+      <div class="insights-dist-grid">
+        <div class="insights-dist-card"><div class="insights-dist-head"><span class="insights-dist-title" data-i18n="insightsProjects">Projects</span><span class="insights-dist-sub" id="insights-dist-projects-sub"></span></div><div class="insights-dist-list" id="insights-dist-projects"></div></div>
+        <div class="insights-dist-card"><div class="insights-dist-head"><span class="insights-dist-title" data-i18n="insightsSkills">Skills loaded</span><span class="insights-dist-sub" id="insights-dist-skills-sub"></span></div><div class="insights-dist-list" id="insights-dist-skills"></div></div>
+        <div class="insights-dist-card"><div class="insights-dist-head"><span class="insights-dist-title" data-i18n="insightsTools">Tools invoked</span><span class="insights-dist-sub" id="insights-dist-tools-sub"></span></div><div class="insights-dist-list" id="insights-dist-tools"></div></div>
+        <div class="insights-dist-card"><div class="insights-dist-head"><span class="insights-dist-title" data-i18n="insightsCommands">Commands run</span><span class="insights-dist-sub" id="insights-dist-commands-sub"></span></div><div class="insights-dist-list" id="insights-dist-commands"></div></div>
+      </div>
+    </section>
+    <div class="health-note" id="health-note" role="status">Waiting for the first update</div>
+    <div class="health-note" id="integration-note" role="status"></div>
+    <div class="composition-drilldown-popover" id="panel-composition-popover" role="tooltip" hidden></div>
+    <aside class="panel-appearance-popover" id="panel-appearance-popover" role="dialog" data-i18n-aria="panelAppearance" aria-label="Panel theme &amp; wallpaper" hidden></aside>
+    <input type="file" id="panel-wp-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+  </main>
+</body>
+</html>

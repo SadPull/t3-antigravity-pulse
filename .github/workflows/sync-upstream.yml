@@ -1,0 +1,122 @@
+name: Daily Upstream Sync & Release
+
+on:
+  schedule:
+    # Run daily at 03:15 UTC (11:15 UTC+8)
+    - cron: '15 3 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Force re-sync and rebuild even if version matches upstream-sync.json'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Check upstream wycocoyu/agy-context-dashboard
+        id: sync
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          FORCE_ARG=""
+          if [ "${{ inputs.force }}" = "true" ]; then
+            FORCE_ARG="--force"
+          fi
+          python3 scripts/sync-upstream.py $FORCE_ARG --notes-out _upstream_release_notes.md
+
+      - name: Run T3 Code compatibility & updater test suite
+        id: verify
+        if: steps.sync.outputs.updated == 'true'
+        continue-on-error: true
+        run: |
+          node scripts/verify-t3-compat.mjs
+          python3 -m unittest discover -s tests -v
+
+      - name: Open compatibility alert issue if verification failed
+        if: steps.sync.outputs.updated == 'true' && steps.verify.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_TAG: ${{ steps.sync.outputs.tag }}
+          UPSTREAM_URL: ${{ steps.sync.outputs.upstream_url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="[Upstream Sync] Compatibility check failed for ${UPSTREAM_TAG}"
+          BODY=$(cat <<EOF
+          Daily upstream sync detected a new release **${UPSTREAM_TAG}** from [wycocoyu/agy-context-dashboard](${UPSTREAM_URL}), but the automated T3 Code compatibility check failed.
+
+          - No broken Release was published.
+          - Inspect the workflow run logs: ${RUN_URL}
+          - Update \`t3/t3-pulse-runtime.mjs\` or \`t3/antigravity-quota-bridge.pyw\` to adapt to the upstream API change, then re-run **Daily Upstream Sync & Release**.
+          EOF
+          )
+          EXISTING=$(gh issue list --state open --search "in:title \"${TITLE}\"" --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi
+          exit 1
+
+      - name: Build self-contained T3 Code release package
+        if: steps.sync.outputs.updated == 'true' && steps.verify.outcome == 'success'
+        run: |
+          python3 scripts/build-release.py \
+            --version "${{ steps.sync.outputs.version }}" \
+            --repo "${{ github.repository }}" \
+            --notes-file _upstream_release_notes.md
+
+      - name: Commit synced upstream files to main
+        if: steps.sync.outputs.updated == 'true' && steps.verify.outcome == 'success'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add upstream upstream-sync.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(sync): sync upstream antigravity-pulse ${{ steps.sync.outputs.tag }}"
+            git push origin HEAD:main
+          fi
+
+      - name: Tag and publish GitHub Release
+        if: steps.sync.outputs.updated == 'true' && steps.verify.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.sync.outputs.tag }}
+          VER: ${{ steps.sync.outputs.version }}
+        run: |
+          ZIP="dist/t3-antigravity-pulse-${VER}.zip"
+          SHA="dist/t3-antigravity-pulse-${VER}.zip.sha256"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" "$SHA" --clobber
+            gh release edit "$TAG" --notes-file dist/RELEASE_NOTES.md
+          else
+            gh release create "$TAG" "$ZIP" "$SHA" \
+              --target main \
+              --title "T3 Code Antigravity Pulse ${TAG}" \
+              --notes-file dist/RELEASE_NOTES.md
+          fi
