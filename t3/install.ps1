@@ -162,7 +162,14 @@ try {
   } catch {}
 
   if (-not $reloaded) {
-    Start-Process -FilePath $pythonw -ArgumentList @("-B", $LauncherDst) -WorkingDirectory $BinDir -WindowStyle Hidden
+    $startedByTask = $false
+    try {
+      Start-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+      $startedByTask = $true
+    } catch {}
+    if (-not $startedByTask) {
+      Start-Process -FilePath $pythonw -ArgumentList @("-B", $LauncherDst) -WorkingDirectory $BinDir -WindowStyle Hidden
+    }
   }
 
   $manifest = Get-Content (Join-Path $PluginDir "plugin.json") -Raw -Encoding UTF8 | ConvertFrom-Json
