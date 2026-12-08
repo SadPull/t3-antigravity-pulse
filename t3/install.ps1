@@ -150,7 +150,7 @@ try {
         $cfg | ConvertTo-Json -Depth 12 | Set-Content -Path $SettingsFile -Encoding UTF8
       }
     } catch {
-      Write-Warning "Could not inspect $SettingsFile: $_"
+      Write-Warning "Could not inspect ${SettingsFile}: $_"
     }
   }
 
