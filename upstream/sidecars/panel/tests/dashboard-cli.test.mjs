@@ -81,7 +81,7 @@ test('dashboard-cli prefs get/set validates updates, merges barColors, bumps rev
   assert.equal(cleared.barPlacement, 'topbar');
 
   // Invalid payloads fail without corrupting existing preferences
-  await assert.rejects(() => runDashboardCli(['prefs', 'set', '{"language":"fr"}'], opts), /Invalid language/i);
+  await assert.rejects(() => runDashboardCli(['prefs', 'set', '{"language":"xx"}'], opts), /Invalid language/i);
   await assert.rejects(() => runDashboardCli(['prefs', 'set', '{"unknownKey":1}'], opts), /Invalid preferences request/i);
   await assert.rejects(() => runDashboardCli(['prefs', 'set', '{"barHidden":["speed","cache","quota","context"]}'], opts), /Invalid bar hidden/i);
   await assert.rejects(() => runDashboardCli(['prefs', 'set', 'not-json'], opts), /Invalid JSON/i);

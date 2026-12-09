@@ -12,6 +12,29 @@ async function fixture(t) {
 }
 const connect=(language,store,extra={})=>language.connectPreferences({read:()=>store.get(),write:input=>store.set(input),...extra});
 
+test('every registered locale survives unrelated writes, restart and stale renderer cache',async t=>{
+  const {file,store,directory}=await fixture(t);
+  const languages=create().languages.map(item=>item.code);
+  assert.equal(languages.length,12);
+  assert.equal(create().language,'en');
+  for(const code of languages){
+    const language=create('en'),controller=connect(language,store);
+    await controller.ready;await controller.choose(code);controller.dispose();
+    await store.set({speedStyle:'bolt'});
+    await store.set({usageGuideDismissed:true});
+    const saved=await new PreferencesStore({file}).get();
+    assert.equal(saved.language,code);assert.equal(saved.speedStyle,'bolt');
+    const restarted=create('zh-CN'),restored=connect(restarted,new PreferencesStore({file}));
+    await restored.ready;assert.equal(restarted.language,code);
+    restored.sync({language:'en',revision:0});assert.equal(restarted.language,code);restored.dispose();
+    assert.equal(JSON.parse(await readFile(file,'utf8')).language,code);
+  }
+  const before=await readFile(file,'utf8');
+  for(const language of ['zh','fr-FR','pt','TR','__proto__','constructor','../en',null,{},[],12])await assert.rejects(store.set({language}));
+  assert.equal(await readFile(file,'utf8'),before);
+  assert.deepEqual(await readdir(directory),['preferences.json']);
+});
+
 test('Traditional choice survives fresh storage, independent guide writes and stale replies',async t=>{
   const {file,store}=await fixture(t),language=create(null),controller=connect(language,store);
   await controller.ready;await controller.choose('zh-TW');
@@ -245,6 +268,25 @@ test('turnFooter is omitted when unset, defaults to true and validates booleans'
   assert.equal(ctrl.enabled,false);
   await ctrl.choose(true);assert.equal(ctrl.enabled,true);assert.equal(ctrl.error,false);
   ctrl.sync({language:null,turnFooter:false,revision:1});assert.equal(ctrl.enabled,true);
+  fail=true;await ctrl.choose(false);assert.equal(ctrl.enabled,false);assert.equal(ctrl.error,true);
+  ctrl.dispose();
+});
+
+test('barGithub is omitted when unset, defaults to true and validates booleans',async t=>{
+  const {file,store}=await fixture(t);
+  const language=create(null);assert.equal(language.normalizeBarGithub(undefined),true);assert.equal(language.normalizeBarGithub(false),false);assert.equal(language.normalizeBarGithub('no'),true);
+  const initial=await store.get();
+  assert.equal(Object.hasOwn(initial,'barGithub'),false);
+  await store.set({barGithub:false});
+  let saved=await new PreferencesStore({file}).get();assert.equal(saved.barGithub,false);assert.equal(saved.language,null);
+  await store.set({language:'zh-CN'});await store.set({barGithub:true});
+  saved=await new PreferencesStore({file}).get();assert.equal(saved.barGithub,true);assert.equal(saved.language,'zh-CN');
+  for(const bad of [{barGithub:'false'},{barGithub:0},{barGithub:null},{barGithub:false,extra:'x'}])await assert.rejects(store.set(bad));
+  let revision=1,fail=false;
+  const ctrl=language.connectBarGithub({initial:false,write:async input=>{if(fail)throw Error('io');return {language:null,barGithub:input.barGithub,revision:++revision};}});
+  assert.equal(ctrl.enabled,false);
+  await ctrl.choose(true);assert.equal(ctrl.enabled,true);assert.equal(ctrl.error,false);
+  ctrl.sync({language:null,barGithub:false,revision:1});assert.equal(ctrl.enabled,true);
   fail=true;await ctrl.choose(false);assert.equal(ctrl.enabled,false);assert.equal(ctrl.error,true);
   ctrl.dispose();
 });

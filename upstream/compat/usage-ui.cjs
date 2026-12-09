@@ -177,7 +177,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
   // usage-model-tiers:end
   let dialog=null,backdrop=null,surface=null,shell=document.createElement('div');
   if(!embedded){
-    dialog=document.createElement('dialog');dialog.id='usage-dashboard';dialog.setAttribute('popover','manual');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',language.language==='zh-TW'?'用量統計':language.language==='zh-CN'?'用量统计':'Token usage');
+    dialog=document.createElement('dialog');dialog.id='usage-dashboard';dialog.setAttribute('popover','manual');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',language.t('usageOverviewTitle'));
     dialog.style.cssText='width:min(1040px,calc(100vw - 40px));max-width:none;height:min(840px,calc(100dvh - 40px));max-height:none;box-sizing:border-box;overflow:hidden;visibility:visible;pointer-events:auto;padding:0;border:1px solid var(--pulse-border);border-radius:14px;background:var(--pulse-background);color:var(--pulse-foreground);box-shadow:0 16px 60px var(--pulse-shadow);';
     shell.style.height='100%';dialog.append(shell);root.append(dialog);
     backdrop=document.createElement('style');backdrop.textContent='#usage-dashboard{position:fixed;inset:0;margin:auto}#usage-dashboard::backdrop{background:rgba(0,0,0,.48);pointer-events:auto}:host([data-pulse-theme="light"]) #usage-dashboard::backdrop{background:rgba(15,23,42,.2)}';root.append(backdrop);
@@ -203,7 +203,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     .page-body::-webkit-scrollbar-track,.heat-wrap::-webkit-scrollbar-track,.chart-wrap::-webkit-scrollbar-track,.table-wrap::-webkit-scrollbar-track,.legend::-webkit-scrollbar-track,.year-menu::-webkit-scrollbar-track,.tip::-webkit-scrollbar-track{background:transparent;margin:6px 0}
     .page-body::-webkit-scrollbar-thumb,.heat-wrap::-webkit-scrollbar-thumb,.chart-wrap::-webkit-scrollbar-thumb,.table-wrap::-webkit-scrollbar-thumb,.legend::-webkit-scrollbar-thumb,.year-menu::-webkit-scrollbar-thumb,.tip::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--pulse-muted) 28%,transparent);border-radius:999px}
     .page-body::-webkit-scrollbar-thumb:hover,.heat-wrap::-webkit-scrollbar-thumb:hover,.chart-wrap::-webkit-scrollbar-thumb:hover,.table-wrap::-webkit-scrollbar-thumb:hover,.legend::-webkit-scrollbar-thumb:hover,.year-menu::-webkit-scrollbar-thumb:hover,.tip::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--pulse-muted) 48%,transparent)}
-    .top{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}h1{font-size:19px;letter-spacing:-.4px;line-height:1.25;margin:0 0 3px;font-weight:600}.sub{font-size:12px;color:var(--pulse-muted)}.actions{display:flex;gap:8px;align-items:center}.actions button{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;padding:0;line-height:1;border-radius:8px;color:var(--pulse-muted)}.actions button:hover{background:var(--pulse-hover);color:var(--pulse-foreground)}.actions svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.locale-label{display:block;min-width:16px;height:16px;line-height:16px;text-align:center;font-size:11px}.live-dot{display:inline-block;width:5px;height:5px;background:var(--pulse-success);border-radius:50%;margin-right:6px}
+    .top{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}.top>div:first-child{min-width:0}h1{font-size:19px;letter-spacing:-.4px;line-height:1.25;margin:0 0 3px;font-weight:600}.sub{font-size:12px;color:var(--pulse-muted)}.actions{display:flex;flex:none;gap:8px;align-items:center;min-width:0}.actions button{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;padding:0;line-height:1;border-radius:8px;color:var(--pulse-muted)}.actions button#locale{flex:0 0 auto;width:auto;min-width:0;max-width:210px;padding:5px 12px;border-radius:999px}.actions button:hover{background:var(--pulse-hover);color:var(--pulse-foreground)}.actions svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.live-dot{display:inline-block;width:5px;height:5px;background:var(--pulse-success);border-radius:50%;margin-right:6px}
     .tabs-bar{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;border-bottom:1px solid var(--pulse-separator);margin:10px 0 0}.tabs{display:flex;gap:22px;border-bottom:0;margin:0}.tabs button{border:0;border-radius:0;background:transparent;color:var(--pulse-muted);padding:0 2px 10px;position:relative;font-size:13px}.tabs button[aria-selected=true]{color:var(--pulse-foreground);font-weight:600}.tabs button[aria-selected=true]:after{content:'';position:absolute;height:2px;background:var(--pulse-accent);bottom:-1px;left:0;right:0}
     .totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--pulse-separator);padding:11px 0;margin-bottom:14px}.metric{padding:0 18px}.metric:first-child{padding-left:0}.metric:last-child{padding-right:0}.metric+.metric{border-left:1px solid var(--pulse-separator)}.metric label{color:var(--pulse-muted);font-size:11px}.value{font-size:20px;letter-spacing:-.6px;line-height:1.2;margin:2px 0 0;font-weight:600}.unit{font-size:11px;color:var(--pulse-muted);margin-left:5px;font-weight:400;letter-spacing:0}
     section[hidden]{display:none}.section-head{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:0 0 10px}h2{font-size:14px;font-weight:600;letter-spacing:-.2px;margin:0}.detail-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}.muted{font-size:11px;color:var(--pulse-muted)}.seg{display:flex;padding:3px;background:var(--pulse-hover);border-radius:8px;gap:2px}.seg button{border:0;padding:4px 12px;border-radius:5px;font-size:11px;color:var(--pulse-muted);transition:color 120ms ease,transform 120ms cubic-bezier(.23,1,.32,1)}.seg button[aria-pressed=true]{background:var(--pulse-card);color:var(--pulse-foreground);font-weight:600;box-shadow:0 1px 3px var(--pulse-shadow)}select{padding:4px 8px;font-size:11px;background:var(--pulse-background)}
@@ -211,7 +211,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     .heat-wrap{overflow-x:auto;padding:3px 3px 7px}.calendar{min-width:680px}.months{display:grid;margin-left:35px;font-size:11px;color:var(--pulse-muted);margin-bottom:7px}.months span{white-space:nowrap}.heat-row{display:flex;gap:9px}.weekdays{display:grid;grid-template-rows:repeat(7,1fr);width:26px;flex:none;font-size:11px;color:var(--pulse-muted)}.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:3px;width:100%}.heat button{border:1px solid color-mix(in srgb,var(--pulse-separator) 85%,transparent);border-radius:3px;padding:0;min-width:0;aspect-ratio:1;background:var(--pulse-control);outline-offset:1px}.heat button[data-level="1"],.swatch[data-level="1"]{background:color-mix(in srgb,var(--pulse-accent) 28%,var(--pulse-control));border-color:transparent}.heat button[data-level="2"],.swatch[data-level="2"]{background:color-mix(in srgb,var(--pulse-accent) 52%,var(--pulse-control));border-color:transparent}.heat button[data-level="3"],.swatch[data-level="3"]{background:color-mix(in srgb,var(--pulse-accent) 76%,var(--pulse-control));border-color:transparent}.heat button[data-level="4"],.swatch[data-level="4"]{background:var(--pulse-accent);border-color:transparent}.heat button.future{opacity:.3;cursor:default}.heat.week{grid-template-columns:repeat(26,minmax(0,1fr))!important;grid-template-rows:repeat(2,1fr);grid-auto-flow:row}.week button{max-height:28px;aspect-ratio:1}.heat-footer{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:8px 0 16px;font-size:11px;color:var(--pulse-muted)}.scale{display:flex;align-items:center;gap:4px}.swatch{width:11px;height:11px;border-radius:3px;border:1px solid color-mix(in srgb,var(--pulse-separator) 85%,transparent);background:var(--pulse-control)}.selected{padding:12px 0 0;border-top:1px solid var(--pulse-separator);display:flex;justify-content:space-between;gap:16px;align-items:center}.selected button{border:0;color:var(--pulse-accent);font-size:12px;font-weight:550;padding:5px 8px}.selected button:hover{background:var(--pulse-hover)}.selected .title{font-weight:550;margin-bottom:2px}.selected strong{font-weight:550}
     .dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none;background:var(--model-color)}
     .chart-controls{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.range{display:flex;align-items:center;gap:10px}.range button{height:26px;width:26px;border:0}.range strong{font-size:12px;font-weight:500;min-width:106px;text-align:center}.legend-wrap{display:flex;align-items:flex-start;gap:6px;margin:0 0 6px}.legend{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px 6px;margin:0;padding:0}.legend.is-folded{max-height:44px;overflow:hidden}.legend button{box-sizing:border-box;height:20px;display:inline-flex;align-items:center;gap:5px;padding:0 7px;border:1px solid color-mix(in srgb,var(--pulse-separator) 90%,transparent);border-radius:999px;background:color-mix(in srgb,var(--pulse-card,var(--pulse-background)) 82%,var(--pulse-control));font-size:11px;line-height:18px;color:var(--pulse-label);transition:background-color 120ms ease,border-color 120ms ease,opacity 120ms ease}.legend button:hover,.legend button[aria-pressed=true]{color:var(--pulse-foreground);border-color:var(--pulse-border)}.legend button:hover{background:var(--pulse-hover)}.legend button[aria-pressed=false]{opacity:.42;background:transparent;text-decoration:line-through}.legend-toggle{box-sizing:border-box;height:20px;flex:none;display:inline-flex;align-items:center;padding:0 8px;border:1px solid color-mix(in srgb,var(--pulse-separator) 85%,transparent);border-radius:999px;background:transparent;color:var(--pulse-accent);font-size:10px;line-height:18px}.legend-toggle[hidden]{display:none}
-    .chart-wrap{overflow-x:auto;border-bottom:1px solid var(--pulse-separator);padding:6px 0 7px;margin-bottom:7px}.chart{height:168px;display:flex;gap:16px;min-width:650px}.axis{width:42px;flex:none;position:relative;font-size:11px;color:var(--pulse-muted)}.axis span{position:absolute;right:0;transform:translateY(50%)}.plot{position:relative;flex:1;display:flex;align-items:stretch;gap:5px;padding:0 1px}.grid-line{position:absolute;left:0;right:0;border-top:1px dashed color-mix(in srgb,var(--pulse-separator) 80%,transparent);opacity:.55;pointer-events:none}.grid-line:first-child{border-top-style:solid;opacity:.85}.bar-column{position:relative;flex:1;min-width:0;display:flex;align-items:flex-end;border:0;border-radius:4px;background:transparent;padding:0;margin-bottom:18px;transition:background-color 120ms ease}.bar-column:hover,.bar-column:focus-visible{background:color-mix(in srgb,var(--pulse-hover) 52%,transparent)}.bar-column:active{transform:none}.stack{display:flex;flex-direction:column-reverse;width:62%;max-width:30px;margin-inline:auto;gap:0;pointer-events:none;border-radius:4px 4px 0 0;overflow:hidden;transition:filter 140ms ease}.bar-column:hover .stack{filter:brightness(1.06)}.bar-segment{display:block;flex:none;width:100%;min-height:0;border-radius:0;pointer-events:auto;background:var(--model-color);transition:opacity 140ms ease}.plot[data-highlight] .bar-segment:not([data-highlight=true]){opacity:.24}.x-label{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);font-size:11px;color:var(--pulse-muted);white-space:nowrap}.empty-bar{height:1px;width:100%;background:var(--pulse-track);border-radius:2px;opacity:.35}.chart-empty{position:absolute;left:0;right:0;top:40%;text-align:center;color:var(--pulse-muted);font-size:12px;pointer-events:none}.range-picker{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.range-dropdown{position:relative;flex:none}.range-trigger{min-width:88px;height:26px;padding:0 8px 0 10px;gap:8px;border-radius:7px;border:1px solid var(--pulse-border);background:var(--pulse-card,var(--pulse-control));color:var(--pulse-foreground);font-size:11px;font-weight:500;box-shadow:0 1px 2px color-mix(in srgb,var(--pulse-shadow) 45%,transparent)}.range-trigger:hover,.range-trigger[aria-expanded=true]{background:var(--pulse-hover);border-color:color-mix(in srgb,var(--pulse-accent) 42%,var(--pulse-border))}.range-trigger:focus-visible,.tier-merge-btn:focus-visible,.range-picker input[type=date]:focus-visible{outline:2px solid color-mix(in srgb,var(--pulse-accent) 65%,transparent);outline-offset:1px}.range-menu{width:142px;padding:4px;border-radius:10px;transform-origin:top left}.range-menu .year-option{padding:6px 9px;font-size:11.5px;gap:12px}.range-picker input[type=date]{height:26px;min-width:116px;padding:0 8px;border:1px solid var(--pulse-border);border-radius:7px;background:var(--pulse-card,var(--pulse-control));color:var(--pulse-foreground);color-scheme:var(--pulse-scheme);font:inherit;font-size:11px;font-variant-numeric:tabular-nums;box-shadow:0 1px 2px color-mix(in srgb,var(--pulse-shadow) 45%,transparent)}.range-picker input[type=date][hidden]{display:none}.tier-merge-btn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border:1px solid var(--pulse-border);border-radius:7px;background:var(--pulse-card,var(--pulse-control));color:var(--pulse-muted);font:inherit;font-size:11px;font-weight:500;white-space:nowrap;box-shadow:0 1px 2px color-mix(in srgb,var(--pulse-shadow) 45%,transparent)}.tier-merge-btn::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--pulse-dot);flex:none;transition:background-color 140ms ease}.tier-merge-btn:hover{color:var(--pulse-foreground);background:var(--pulse-hover)}.tier-merge-btn[aria-pressed=true]{border-color:color-mix(in srgb,var(--pulse-accent) 38%,var(--pulse-border));background:color-mix(in srgb,var(--pulse-accent) 9%,var(--pulse-card,var(--pulse-background)));color:var(--pulse-accent);font-weight:550}.tier-merge-btn[aria-pressed=true]::before{background:var(--pulse-accent)}.chart-summary{font-size:11px;color:var(--pulse-muted);margin:0}.chart-summary strong{color:var(--pulse-foreground);font-weight:500}
+    .chart-wrap{overflow-x:auto;border-bottom:1px solid var(--pulse-separator);padding:6px 0 7px;margin-bottom:7px}.chart{height:168px;display:flex;gap:16px;min-width:650px}.axis{width:42px;flex:none;position:relative;font-size:11px;color:var(--pulse-muted)}.axis span{position:absolute;right:0;transform:translateY(50%)}.plot{position:relative;flex:1;display:flex;align-items:stretch;gap:5px;padding:0 1px}.grid-line{position:absolute;left:0;right:0;border-top:1px dashed color-mix(in srgb,var(--pulse-separator) 80%,transparent);opacity:.55;pointer-events:none}.grid-line:first-child{border-top-style:solid;opacity:.85}.bar-column{position:relative;flex:1;min-width:0;display:flex;align-items:flex-end;border:0;border-radius:4px;background:transparent;padding:0;margin-bottom:18px;transition:background-color 120ms ease}.bar-column:hover,.bar-column:focus-visible{background:color-mix(in srgb,var(--pulse-hover) 52%,transparent)}.bar-column:active{transform:none}.stack{display:flex;flex-direction:column-reverse;width:62%;max-width:30px;margin-inline:auto;gap:0;pointer-events:none;border-radius:4px 4px 0 0;overflow:hidden;transition:filter 140ms ease}.bar-column:hover .stack{filter:brightness(1.06)}.bar-segment{display:block;flex:none;width:100%;min-height:0;border-radius:0;pointer-events:auto;background:var(--model-color);transition:opacity 140ms ease}.plot[data-highlight] .bar-segment:not([data-highlight=true]){opacity:.24}.x-label{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);font-size:11px;color:var(--pulse-muted);white-space:nowrap}.bar-column:last-child .x-label{left:auto;right:0;transform:none}.empty-bar{height:1px;width:100%;background:var(--pulse-track);border-radius:2px;opacity:.35}.chart-empty{position:absolute;left:0;right:0;top:40%;text-align:center;color:var(--pulse-muted);font-size:12px;pointer-events:none}.range-picker{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.range-dropdown{position:relative;flex:none}.range-trigger{min-width:88px;height:26px;padding:0 8px 0 10px;gap:8px;border-radius:7px;border:1px solid var(--pulse-border);background:var(--pulse-card,var(--pulse-control));color:var(--pulse-foreground);font-size:11px;font-weight:500;box-shadow:0 1px 2px color-mix(in srgb,var(--pulse-shadow) 45%,transparent)}.range-trigger:hover,.range-trigger[aria-expanded=true]{background:var(--pulse-hover);border-color:color-mix(in srgb,var(--pulse-accent) 42%,var(--pulse-border))}.range-trigger:focus-visible,.tier-merge-btn:focus-visible,.range-picker input[type=date]:focus-visible{outline:2px solid color-mix(in srgb,var(--pulse-accent) 65%,transparent);outline-offset:1px}.range-menu{width:142px;padding:4px;border-radius:10px;transform-origin:top left}.range-menu .year-option{padding:6px 9px;font-size:11.5px;gap:12px}.range-picker input[type=date]{height:26px;min-width:116px;padding:0 8px;border:1px solid var(--pulse-border);border-radius:7px;background:var(--pulse-card,var(--pulse-control));color:var(--pulse-foreground);color-scheme:var(--pulse-scheme);font:inherit;font-size:11px;font-variant-numeric:tabular-nums;box-shadow:0 1px 2px color-mix(in srgb,var(--pulse-shadow) 45%,transparent)}.range-picker input[type=date][hidden]{display:none}.tier-merge-btn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border:1px solid var(--pulse-border);border-radius:7px;background:var(--pulse-card,var(--pulse-control));color:var(--pulse-muted);font:inherit;font-size:11px;font-weight:500;white-space:nowrap;box-shadow:0 1px 2px color-mix(in srgb,var(--pulse-shadow) 45%,transparent)}.tier-merge-btn::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--pulse-dot);flex:none;transition:background-color 140ms ease}.tier-merge-btn:hover{color:var(--pulse-foreground);background:var(--pulse-hover)}.tier-merge-btn[aria-pressed=true]{border-color:color-mix(in srgb,var(--pulse-accent) 38%,var(--pulse-border));background:color-mix(in srgb,var(--pulse-accent) 9%,var(--pulse-card,var(--pulse-background)));color:var(--pulse-accent);font-weight:550}.tier-merge-btn[aria-pressed=true]::before{background:var(--pulse-accent)}.chart-summary{font-size:11px;color:var(--pulse-muted);margin:0}.chart-summary strong{color:var(--pulse-foreground);font-weight:500}
     .table-wrap{overflow:visible}.table{width:100%;border-collapse:collapse;text-align:right;font-size:11px;white-space:nowrap}.table th{font-weight:500;color:var(--pulse-muted);padding:6px 10px;border-bottom:0;position:sticky;top:0;z-index:2;background:var(--pulse-background);box-shadow:inset 0 -1px 0 var(--pulse-separator)}.table td{padding:7px 10px;border-bottom:1px solid var(--pulse-separator)}.table td:nth-child(2){font-weight:550}.table tbody tr:hover td{background:color-mix(in srgb,var(--pulse-hover) 55%,transparent)}.table th:first-child,.table td:first-child{text-align:left;padding-left:0}.table td:first-child span{margin-right:7px}.table td:first-child .tier-pill{margin-left:6px;margin-right:0;padding:1px 6px;border-radius:999px;background:var(--pulse-control);border:1px solid color-mix(in srgb,var(--pulse-separator) 90%,transparent);font-size:10px;font-weight:500;color:var(--pulse-muted);vertical-align:middle}.table tr:last-child td{border-bottom:0}
     .pool-strip{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.pool-strip[hidden]{display:none}.pool-pill{flex:1 1 150px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:7px 10px;border:1px solid var(--pulse-separator);border-radius:8px;background:color-mix(in srgb,var(--pulse-hover) 40%,transparent);font-size:11px}.pool-pill-name{font-weight:550;color:var(--pulse-label)}.pool-pill-val{font-variant-numeric:tabular-nums;color:var(--pulse-foreground);font-weight:600}.pool-pill-meta{margin-left:5px;color:var(--pulse-muted);font-weight:400}
     .footer{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:auto;padding-top:14px;font-size:11px;color:var(--pulse-muted)}.alert{color:var(--pulse-warning);margin-top:12px;font-size:11px}.tip{position:fixed;z-index:20;max-width:280px;padding:12px 14px;border:1px solid var(--pulse-border);border-radius:9px;background:var(--pulse-menu);box-shadow:0 8px 30px var(--pulse-shadow);color:var(--pulse-foreground);font-size:11px;pointer-events:none}.tip[hidden]{display:none}.tip .tip-title{font-size:11px;color:var(--pulse-muted);margin-bottom:5px}.tip strong{font-size:16px;font-weight:550}.tip-model{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-top:5px;padding:3px 0}.tip-model.dimmed{opacity:.5}.tip-model.active{font-weight:600}.tip-model .dot{margin-right:6px}.tip-tiers{padding-left:13px;margin-top:-1px;margin-bottom:2px;font-size:10px;color:var(--pulse-muted)}.tip-other{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px;padding-top:6px;border-top:1px solid var(--pulse-separator);color:var(--pulse-muted)}.model-share{font-size:11px;color:var(--pulse-muted);margin-left:9px}.usage-waiting{display:grid;place-items:center;min-height:260px;color:var(--pulse-muted);font-size:12px}.usage-waiting[hidden]{display:none}
@@ -222,7 +222,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     .intro-copy{display:grid;gap:3px;color:var(--pulse-muted);font-size:12px;line-height:1.55}.intro-copy p{margin:0;font-size:12px}.intro-bottom{display:flex;justify-content:flex-end;align-items:center;gap:14px;margin-top:10px}.intro-bottom span{margin-right:auto;color:var(--pulse-warning);font-size:11px}
     #usage-intro-done{padding:5px 12px;min-height:28px;border:1px solid var(--pulse-border);border-radius:6px;background:var(--pulse-control);color:var(--pulse-foreground);font:inherit;font-size:11px;font-weight:550;cursor:pointer;transition:background-color 140ms ease,transform 120ms ease}#usage-intro-done:hover{background:var(--pulse-hover)}#usage-intro-done:active{transform:scale(.98)}#usage-intro-done:disabled{opacity:.55;cursor:wait}
     @starting-style{.year-menu:popover-open{opacity:0;transform:scale(.97)}}
-    @media(max-width:650px){.page-head{padding:14px 16px 0}.page-body{margin-right:2px;padding:0 8px 14px 16px}.tabs-bar{flex-wrap:wrap;gap:8px}.totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 0}.metric:first-child{padding-left:0}.metric:nth-child(odd){padding-left:0}.metric:nth-child(3){border-left:0}.value{font-size:19px}.section-head{align-items:flex-start;flex-wrap:wrap}.chart-controls{width:100%;justify-content:space-between}.table-wrap{overflow-x:auto}.footer{align-items:flex-start;flex-direction:column;gap:5px}.selected{align-items:flex-start}.chart{gap:8px}}
+    @media(max-width:650px){.page-head{padding:14px 16px 0}.top{gap:12px}.page-body{margin-right:2px;padding:0 8px 14px 16px}.tabs-bar{flex-wrap:wrap;gap:8px}.totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 0}.metric:first-child{padding-left:0}.metric:nth-child(odd){padding-left:0}.metric:nth-child(3){border-left:0}.value{font-size:19px}.section-head{align-items:flex-start;flex-wrap:wrap}.chart-controls{width:100%;justify-content:space-between}.table-wrap{overflow-x:auto}.footer{align-items:flex-start;flex-direction:column;gap:5px}.selected{align-items:flex-start}.chart{gap:8px}}
     @media(max-width:520px){.intro-bottom{align-items:flex-start}.intro-bottom span{line-height:1.5}}
     @media(prefers-reduced-motion:reduce){button,.year-menu,.year-chevron,.scope-thumb,.totals,#overview,#details{transition:none}button:active{transform:none}}
     .usage-embed{width:100%}
@@ -282,7 +282,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
   }
   if(!cssAdopted){const css=document.createElement('style');css.textContent=cssText;view.append(css);}
   const page=document.createElement('div');page.className=embedded?'page embedded':'page';
-  setMarkup(page,`<div class="page-head"><header class="top"><div><h1 id="title"></h1><div class="sub"><span class="live-dot"></span><span id="subtitle"></span></div></div><div class="actions"><button id="locale" type="button" aria-label="Language"><span id="locale-label" class="locale-label">中</span></button><button id="refresh" type="button" aria-label="Refresh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 7a5 5 0 1 0-1.3 4.4M13 3v4H9"/></svg></button><button id="close" type="button" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div></header><div class="tabs-bar"${showHeaderTabs?'':' data-hide-tabs="true"'}><nav class="tabs" role="tablist"><button id="overview-tab" role="tab" aria-controls="overview"></button><button id="details-tab" role="tab" aria-controls="details"></button></nav><div class="seg scope-seg" id="scope-controls" role="group" hidden><i class="scope-thumb" aria-hidden="true"></i><button type="button" data-usage-scope="local"></button><button type="button" data-usage-scope="account"></button></div></div></div><div class="page-body" id="page-body"><div class="totals" id="totals"></div><section id="usage-waiting" class="usage-waiting" role="status" hidden></section><section id="overview" role="tabpanel"><div class="section-head"><div><h2 id="activity-title"></h2><div class="muted" id="heat-sub"></div></div><div class="chart-controls"><div class="seg" id="heat-controls"><button data-heat="day"></button><button data-heat="week"></button></div><div class="year-picker"><button id="year" type="button" class="year-trigger" aria-label="Year" aria-haspopup="listbox" aria-controls="year-menu" aria-expanded="false"><span id="year-label"></span><svg class="year-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="year-menu" class="year-menu" role="listbox" aria-label="Year" popover="manual"></div></div></div></div><div class="heat-wrap"><div class="calendar"><div class="months" id="months"></div><div class="heat-row"><div class="weekdays" id="weekdays"></div><div class="heat" id="heat"></div></div></div></div><div class="heat-footer"><span id="heat-summary"></span><div class="scale"><span id="less"></span><i class="swatch"></i><i class="swatch" data-level="1"></i><i class="swatch" data-level="2"></i><i class="swatch" data-level="3"></i><i class="swatch" data-level="4"></i><span id="more"></span></div></div><div class="selected"><div><div class="title" id="selection-title"></div><span class="muted" id="selection-value"></span></div><button id="selection-details"></button></div></section><section id="details" role="tabpanel" hidden><div class="section-head"><h2 id="detail-title"></h2><div class="chart-controls"><div class="range"><button id="previous" aria-label="Previous">‹</button><strong id="range-label"></strong><button id="next" aria-label="Next">›</button></div><div class="seg" id="period-controls"><button data-period="day"></button><button data-period="week"></button><button data-period="month"></button></div><div class="seg" id="chart-mode-toggle" role="group"><button type="button" data-chart-mode="bars" aria-pressed="true"></button><button type="button" data-chart-mode="curve" aria-pressed="false"></button></div><div class="range-picker"><div class="range-dropdown"><button id="range-preset" type="button" class="year-trigger range-trigger" aria-label="Date range" aria-haspopup="listbox" aria-controls="range-menu" aria-expanded="false"><span id="range-preset-label"></span><svg class="year-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="range-menu" class="year-menu range-menu" role="listbox" aria-label="Date range" popover="manual"></div></div><input type="date" id="range-from" aria-label="Start date" hidden /><input type="date" id="range-to" aria-label="End date" hidden /><button type="button" id="tier-merge-toggle" class="tier-merge-btn" aria-pressed="true"></button></div></div></div><div class="legend-wrap" id="legend-wrap"><div class="legend" id="legend"></div><button type="button" class="legend-toggle" id="legend-toggle" hidden></button><button type="button" class="curve-heat-hint" id="curve-heat-hint" hidden></button></div><div class="chart-wrap"><div class="chart"><div class="axis" id="axis"></div><div class="plot" id="plot"></div></div></div><div class="pool-strip" id="pool-strip" hidden></div><div class="details-subbar"><div class="ratio-strip" id="ratio-strip" hidden><div class="ratio-bar" aria-hidden="true"><i class="ratio-seg-uncached" id="ratio-seg-uncached"></i><i class="ratio-seg-cache" id="ratio-seg-cache"></i><i class="ratio-seg-output" id="ratio-seg-output"></i></div><div class="ratio-meta" id="ratio-meta"></div></div><div class="table-toolbar" id="table-toolbar" hidden><span id="table-sort-label"></span><div class="table-sort-seg" id="table-sort-seg" role="group"><button type="button" data-table-sort="total" aria-pressed="true"></button><button type="button" data-table-sort="hit" aria-pressed="false"></button><button type="button" data-table-sort="output" aria-pressed="false"></button><button type="button" data-table-sort="requests" aria-pressed="false"></button></div></div></div><div class="table-wrap"><table class="table"><thead><tr id="table-head"></tr></thead><tbody id="table-body"></tbody></table></div></section><div class="alert" id="alert" hidden></div><footer class="footer"><span id="coverage"></span><span id="timezone"></span></footer></div><div class="tip" id="tip" role="status" hidden></div>`);view.append(page);
+  setMarkup(page,`<div class="page-head"><header class="top"><div><h1 id="title"></h1><div class="sub"><span class="live-dot"></span><span id="subtitle"></span></div></div><div class="actions"><button id="locale" type="button" aria-label="Language"></button><button id="refresh" type="button" aria-label="Refresh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 7a5 5 0 1 0-1.3 4.4M13 3v4H9"/></svg></button><button id="close" type="button" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button></div></header><div class="tabs-bar"${showHeaderTabs?'':' data-hide-tabs="true"'}><nav class="tabs" role="tablist"><button id="overview-tab" role="tab" aria-controls="overview"></button><button id="details-tab" role="tab" aria-controls="details"></button></nav><div class="seg scope-seg" id="scope-controls" role="group" hidden><i class="scope-thumb" aria-hidden="true"></i><button type="button" data-usage-scope="local"></button><button type="button" data-usage-scope="account"></button></div></div></div><div class="page-body" id="page-body"><div class="totals" id="totals"></div><section id="usage-waiting" class="usage-waiting" role="status" hidden></section><section id="overview" role="tabpanel"><div class="section-head"><div><h2 id="activity-title"></h2><div class="muted" id="heat-sub"></div></div><div class="chart-controls"><div class="seg" id="heat-controls"><button data-heat="day"></button><button data-heat="week"></button></div><div class="year-picker"><button id="year" type="button" class="year-trigger" aria-label="Year" aria-haspopup="listbox" aria-controls="year-menu" aria-expanded="false"><span id="year-label"></span><svg class="year-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="year-menu" class="year-menu" role="listbox" aria-label="Year" popover="manual"></div></div></div></div><div class="heat-wrap"><div class="calendar"><div class="months" id="months"></div><div class="heat-row"><div class="weekdays" id="weekdays"></div><div class="heat" id="heat"></div></div></div></div><div class="heat-footer"><span id="heat-summary"></span><div class="scale"><span id="less"></span><i class="swatch"></i><i class="swatch" data-level="1"></i><i class="swatch" data-level="2"></i><i class="swatch" data-level="3"></i><i class="swatch" data-level="4"></i><span id="more"></span></div></div><div class="selected"><div><div class="title" id="selection-title"></div><span class="muted" id="selection-value"></span></div><button id="selection-details"></button></div></section><section id="details" role="tabpanel" hidden><div class="section-head"><h2 id="detail-title"></h2><div class="chart-controls"><div class="range"><button id="previous" aria-label="Previous">‹</button><strong id="range-label"></strong><button id="next" aria-label="Next">›</button></div><div class="seg" id="period-controls"><button data-period="day"></button><button data-period="week"></button><button data-period="month"></button></div><div class="seg" id="chart-mode-toggle" role="group"><button type="button" data-chart-mode="bars" aria-pressed="true"></button><button type="button" data-chart-mode="curve" aria-pressed="false"></button></div><div class="range-picker"><div class="range-dropdown"><button id="range-preset" type="button" class="year-trigger range-trigger" aria-label="Date range" aria-haspopup="listbox" aria-controls="range-menu" aria-expanded="false"><span id="range-preset-label"></span><svg class="year-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div id="range-menu" class="year-menu range-menu" role="listbox" aria-label="Date range" popover="manual"></div></div><input type="date" id="range-from" aria-label="Start date" hidden /><input type="date" id="range-to" aria-label="End date" hidden /><button type="button" id="tier-merge-toggle" class="tier-merge-btn" aria-pressed="true"></button></div></div></div><div class="legend-wrap" id="legend-wrap"><div class="legend" id="legend"></div><button type="button" class="legend-toggle" id="legend-toggle" hidden></button><button type="button" class="curve-heat-hint" id="curve-heat-hint" hidden></button></div><div class="chart-wrap"><div class="chart"><div class="axis" id="axis"></div><div class="plot" id="plot"></div></div></div><div class="pool-strip" id="pool-strip" hidden></div><div class="details-subbar"><div class="ratio-strip" id="ratio-strip" hidden><div class="ratio-bar" aria-hidden="true"><i class="ratio-seg-uncached" id="ratio-seg-uncached"></i><i class="ratio-seg-cache" id="ratio-seg-cache"></i><i class="ratio-seg-output" id="ratio-seg-output"></i></div><div class="ratio-meta" id="ratio-meta"></div></div><div class="table-toolbar" id="table-toolbar" hidden><span id="table-sort-label"></span><div class="table-sort-seg" id="table-sort-seg" role="group"><button type="button" data-table-sort="total" aria-pressed="true"></button><button type="button" data-table-sort="hit" aria-pressed="false"></button><button type="button" data-table-sort="output" aria-pressed="false"></button><button type="button" data-table-sort="requests" aria-pressed="false"></button></div></div></div><div class="table-wrap"><table class="table"><thead><tr id="table-head"></tr></thead><tbody id="table-body"></tbody></table></div></section><div class="alert" id="alert" hidden></div><footer class="footer"><span id="coverage"></span><span id="timezone"></span></footer></div><div class="tip" id="tip" role="status" hidden></div>`);view.append(page);
   const intro=document.createElement('section');intro.id='usage-intro';intro.className='usage-intro';intro.hidden=true;intro.setAttribute('aria-labelledby','usage-intro-title');
   setMarkup(intro,'<div class="intro-heading"><span class="intro-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 2 10 2 10 0V4M3 8c0 2 10 2 10 0"/></svg></span><h2 id="usage-intro-title"></h2></div><div class="intro-copy"><p id="usage-intro-history"></p><p id="usage-intro-scope"></p><p id="usage-intro-storage"></p></div><div class="intro-bottom"><span id="usage-intro-error" role="status"></span><button id="usage-intro-done" type="button"></button></div>');
   page.querySelector('#totals').before(intro);
@@ -327,19 +327,18 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
       scopeAnimations.push(el.animate([{opacity:.45,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:180,easing:'cubic-bezier(0.23,1,0.32,1)'}));
     }
   }
-  const zh=()=>language.language==='zh-CN'||language.language==='zh-TW',tw=()=>language.language==='zh-TW',w=(cn,en,twText)=>(tw()&&twText!==undefined)?twText:(zh()?cn:en);
   let guideSaving=false,guideError=false,guideSignature=null;
   const replayGuide=window.__agPulseUsageGuidePreview===true;
   function renderGuide(){
     const signature=language.language+'|'+themeSignature();
     if(replayGuide&&signature!==guideSignature){guideDismissed=false;guideError=false;}
     guideSignature=signature;intro.hidden=guideDismissed;
-    text('usage-intro-title',w('先了解你的用量统计','About your token usage','先了解您的用量統計'));
-    text('usage-intro-history',w('自动汇总本机 Antigravity 可读取的本地历史对话，再持续记录新请求（默认统计本机全部流经流量，也可切换查看当前账号）；已删除或缺失的历史可能无法补齐。','Available local conversations are imported automatically and new requests are recorded continuously (defaulting to all local Antigravity traffic, with an option to filter by the current account). Deleted or missing history may leave gaps.','自動彙總本機 Antigravity 可讀取的本機歷史對話，並持續記錄新請求（預設統計本機全部流經流量，亦可切換檢視目前帳號）；已刪除或缺失的記錄可能無法補齊。'));
-    text('usage-intro-scope',w('统计仅代表本机已记录的 Token 用量，不是账户账单；天、周、月均按 UTC+8 划分。','Totals cover usage recorded on this device, not account billing. Days, weeks and months use UTC+8.','統計僅代表本機已記錄的 Token 用量，非帳號帳單；日、週、月均按 UTC+8 劃分。'));
-    text('usage-intro-storage',w('只在本地保存时间、模型和用量，不保存对话正文。删除对话不会扣除已记录的用量。','Only times, models and usage counters are saved locally, never conversation text. Deleting a chat does not subtract usage already recorded.','僅於本機儲存時間、模型與用量，不儲存對話內文。刪除對話不會扣減已記錄的用量。'));
-    text('usage-intro-done',guideSaving?w('保存中…','Saving…','儲存中…'):w('知道了','Got it','我知道了'));
-    text('usage-intro-error',guideError?w('未能保存，请再试一次。','Could not save. Please try again.','未能儲存，請再試一次。'):'' );
+    text('usage-intro-title',language.t('usageGuideTitle'));
+    text('usage-intro-history',language.t('usageGuideHistory'));
+    text('usage-intro-scope',language.t('usageGuideScope'));
+    text('usage-intro-storage',language.t('usageGuideStorage'));
+    text('usage-intro-done',guideSaving?language.t('usageGuideSaving'):language.t('usageGuideDone'));
+    text('usage-intro-error',guideError?language.t('usageGuideSaveFailed'):'' );
     $('usage-intro-done').disabled=guideSaving;$('usage-intro-done').setAttribute('aria-busy',String(guideSaving));
   }
   function dismissGuide(){
@@ -351,7 +350,15 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     try{await onDismissGuide();dismissGuide();}catch{if(!disposed)guideError=true;}
     finally{guideSaving=false;if(!disposed)renderGuide();}
   });
-  const full=n=>Number(n||0).toLocaleString(language.language==='en'?'en-US':language.language);
+  const full=n=>Number(n||0).toLocaleString(language.locale);
+  // Date keys already represent UTC+8 calendar days. Localize labels, not bucket boundaries.
+  const dateFormatters=new Map();
+  const dateText=(date,options={year:'numeric',month:'short',day:'numeric'})=>{
+    const key=JSON.stringify([language.locale,options]);
+    if(!dateFormatters.has(key))dateFormatters.set(key,new Intl.DateTimeFormat(language.locale,{...options,timeZone:'Asia/Shanghai'}));
+    return dateFormatters.get(key).format(new Date(date+'T00:00:00+08:00'));
+  };
+  const dateRangeText=(from,to,options)=>from===to?dateText(from,options):dateText(from,options)+' – '+dateText(to,options);
   const compact=n=>{n=Number(n||0);for(const [base,suffix,nextBase,nextSuffix]of [[1e12,'T',0,''],[1e9,'B',1e12,'T'],[1e6,'M',1e9,'B'],[1e3,'K',1e6,'M']])if(n>=base){const scaled=n/base,rounded=Number(scaled.toFixed(1));return nextBase&&rounded*base>=nextBase?`1${nextSuffix}`:`${rounded}${suffix}`;}return full(n);};
   const add=(date,days)=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
   const week=date=>{const d=new Date(date+'T00:00:00Z');return add(date,-((d.getUTCDay()+6)%7));};
@@ -558,12 +565,12 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     clearTimeout(tipHideTimer);tipHideTimer=null;
     if(!$('tip').hidden&&tipTarget===target&&tipModel===activeModel)return;tipTarget=target;tipModel=activeModel;
     highlightModel(activeModel);
-    const tip=$('tip');tip.replaceChildren(node('div','tip-title',bucket.from===bucket.to?bucket.from:bucket.from+' – '+bucket.to),node('strong','',full(bucket.total)+' Token'),node('div','muted',w(`${bucket.requests} 次请求`,`${bucket.requests} requests`,`${bucket.requests} 次請求`)));
+    const tip=$('tip');tip.replaceChildren(node('div','tip-title',dateRangeText(bucket.from,bucket.to)),node('strong','',full(bucket.total)+' Token'),node('div','muted',language.t('trendSample',{n:bucket.requests})));
     const sorted=Object.entries(bucket.models).sort((a,b)=>b[1].total-a[1].total);
     const {visible,restCount,restTotal}=usageChartHelpers.summarizeTooltipModels(sorted,activeModel,6);
     for(const [model,r]of visible){
       const row=node('div','tip-model'+(activeModel?(activeModel===model?' active':' dimmed'):'')),label=node('span',''),dot=node('i','dot'),amount=node('span','',compact(r.total));dot.style.setProperty('--model-color',color(model));label.append(dot,document.createTextNode(modelName(model)));amount.append(node('span','model-share',bucket.total?(r.total/bucket.total*100).toFixed(1)+'%':'0%'));row.append(label,amount);tip.append(row);
-      const tiers=tierEntries(r,w('标准','Standard','標準'));
+      const tiers=tierEntries(r,language.t('usageStandardTier'));
       if(tiers.length>1&&(activeModel?activeModel===model:sorted.length<=3)){
         const tierLine=tiers.map(([tier,tr])=>`${tier} ${compact(tr.total)}`).join(' · ');
         tip.append(node('div','tip-tiers',tierLine));
@@ -572,7 +579,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     if(restCount>0){
       const other=node('div','tip-other'),otherAmount=node('span','',compact(restTotal));
       otherAmount.append(node('span','model-share',bucket.total?(restTotal/bucket.total*100).toFixed(1)+'%':'0%'));
-      other.append(node('span','',w(`其余 ${restCount} 个模型`,`Other ${restCount} models`,`其餘 ${restCount} 個模型`)),otherAmount);
+      other.append(node('span','',language.t('usageOtherModels',{count:restCount})),otherAmount);
       tip.append(other);
     }
     const rect=target.getBoundingClientRect(),bounds=visibleBounds();
@@ -600,7 +607,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     tip.style.top=Math.round(pos.top)+'px';
   }
   const bindBucket=(button,bucket)=>{
-    button.setAttribute('aria-label',(bucket.from===bucket.to?bucket.from:bucket.from+' – '+bucket.to)+': '+full(bucket.total)+' Token');
+    button.setAttribute('aria-label',dateRangeText(bucket.from,bucket.to)+': '+full(bucket.total)+' Token');
     button.addEventListener('pointerenter',()=>tooltip(bucket,button));
     button.addEventListener('pointerleave',event=>{
       if(event.relatedTarget&&$('tip').contains(event.relatedTarget))return;
@@ -612,7 +619,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     button.addEventListener('pointermove',event=>{const model=event.target.closest?.('.bar-segment')?.dataset.model||null;tooltip(bucket,button,model);});
     button.addEventListener('click',()=>{selected=bucket;anchor=bucket.from;showSelection();});
   };
-  const safeToday=d=>(typeof d?.today==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d.today))?d.today:new Date().toISOString().slice(0,10);
+  const safeToday=d=>(typeof d?.today==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d.today))?d.today:new Date(Date.now()+8*3600000).toISOString().slice(0,10);
   const syncDateState=d=>{
     const todayStr=safeToday(d);
     if(accountKey&&accountKey!==d?.accountKey){selected=null;disabledModels.clear();year=todayStr.slice(0,4);anchor=todayStr;}
@@ -620,7 +627,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     accountKey=d?.accountKey||null;
     return todayStr;
   };
-  function showSelection(){const tStr=safeToday(value),bucket=selected||totals(tStr,tStr);text('selection-title',bucket.from===bucket.to?bucket.from:bucket.from+' – '+bucket.to);text('selection-value',full(bucket.total)+' Token · '+w(`${bucket.requests} 次请求`,`${bucket.requests} requests`,`${bucket.requests} 次請求`));}
+  function showSelection(){const tStr=safeToday(value),bucket=selected||totals(tStr,tStr);text('selection-title',dateRangeText(bucket.from,bucket.to));text('selection-value',full(bucket.total)+' Token · '+language.t('trendSample',{n:bucket.requests}));}
   let renderedHeatCols=0;
   const embeddedHeatWindow=()=>{
     const wrap=view.querySelector('.heat-wrap'),wrapW=wrap?.clientWidth||0,baseW=wrapW>=80?wrapW-24:Math.max(180,(surface.clientWidth||380)-50);
@@ -672,15 +679,15 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
         if(colMonth!==-1&&colMonth!==lastMonth){
           lastMonth=colMonth;
           if(c-lastCol>=2&&(weeks<4||c<=weeks-2)){
-            const label=node('span','',zh()?colMonth+'月':['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][colMonth-1]);
+            const label=node('span','',dateText(`${year}-${String(colMonth).padStart(2,'0')}-01`,{month:'short'}));
             label.style.gridColumn=String(c+1);label.style.gridRow='1';$('months').append(label);lastCol=c;
           }
         }
       }
-      for(let i=0;i<7;i++)$('weekdays').append(node('span','',i%2===0?(zh()?['一','','三','','五','','日'][i]:['M','','W','','F','','S'][i]):''));
+      for(let i=0;i<7;i++)$('weekdays').append(node('span','',i%2===0?dateText(add('2024-01-01',i),{weekday:'narrow'}):''));
     }
-    text('heat-sub',heatMode==='day'?(embedded?w(`每格代表一天 · 近 ${weeks} 周`,`Each square is one day · last ${weeks}w`,`每格代表一天 · 近 ${weeks} 週`):w('每格代表一天','Each square is one day','每格代表一天')):(embedded?w(`每格代表一周 · 近 ${weeks} 周`,`Each square is one week · last ${weeks}w`,`每格代表一週 · 近 ${weeks} 週`):w('每格代表一周 · 周一开始','Each square is one week · starts Monday','每格代表一週 · 週一開始')));
-    const annual=totals(yearStart,end);text('heat-summary',w(`${year} 年 · ${full(annual.total)} Token`,`${year} · ${full(annual.total)} tokens`,`${year} 年 · ${full(annual.total)} Token`));
+    text('heat-sub',language.t(heatMode==='day'?(embedded?'usageHeatDaysWindow':'usageHeatDay'):(embedded?'usageHeatWeeksWindow':'usageHeatWeek'),{weeks}));
+    const annual=totals(yearStart,end);text('heat-summary',language.t('usageAnnualTotal',{year,tokens:full(annual.total)}));
     for(const b of view.querySelectorAll('[data-heat]'))b.setAttribute('aria-pressed',String(b.dataset.heat===heatMode));showSelection();
     if(pendingScrollHeat){pendingScrollHeat=false;const wrap=view.querySelector('.heat-wrap');const align=()=>{if(!disposed&&wrap&&wrap.scrollWidth>wrap.clientWidth)wrap.scrollLeft=Math.max(0,wrap.scrollWidth-wrap.clientWidth);};align();requestAnimationFrame(align);}
   }
@@ -691,11 +698,9 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
   const chartSummary=node('div','chart-summary');$('detail-title').after(chartSummary);
   const chartHeading=node('div','detail-heading');$('detail-title').before(chartHeading);chartHeading.append($('detail-title'),chartSummary);
   function monthAxisLabel(ym,index,endYear,compactWidth){
-    const [y,m]=ym.split('-').map(Number),yy=String(y).slice(2);
+    const [y,m]=ym.split('-').map(Number);
     const showYear=m===1||String(y)!==endYear||(index===0&&!compactWidth);
-    if(zh())return showYear?`${yy}年${m}月`:`${m}月`;
-    const names=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    return showYear?`${names[m-1]} '${yy}`:names[m-1];
+    return dateText(ym+'-01',{month:'short',...(showYear?{year:'2-digit'}:{})});
   }
   let rangePreset='default',customFrom='',customTo='',customAnchor=null,lastRenderedRange=null,mergeTiers=true;
   const h=usageChartHelpers;
@@ -709,7 +714,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     rangePreset=next;customAnchor=null;closeRange();renderChart();
   };
   const syncRangePicker=()=>{
-    const options=[['default',w('默认窗口','Default window','預設視窗')],['7d',w('近 7 天','Last 7 days','近 7 天')],['30d',w('近 30 天','Last 30 days','近 30 天')],['90d',w('近 90 天','Last 90 days','近 90 天')],['thisMonth',w('本月','This month','本月')],['lastMonth',w('上月','Last month','上月')],['custom',w('自定义','Custom','自訂')]];
+    const options=[['default',language.t('usageRangeDefault')],['7d',language.t('usageRange7Days')],['30d',language.t('usageRange30Days')],['90d',language.t('usageRange90Days')],['thisMonth',language.t('usageRangeThisMonth')],['lastMonth',language.t('usageRangeLastMonth')],['custom',language.t('usageRangeCustom')]];
     const trigger=$('range-preset'),menu=$('range-menu');
     if(menu.children.length!==options.length){
       menu.replaceChildren(...options.map(([v,l])=>{
@@ -730,19 +735,19 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     });
     text('range-preset-label',activeLabel);
     if(trigger.dataset.value!==rangePreset)trigger.dataset.value=rangePreset;
-    trigger.setAttribute('aria-label',w('时间范围','Date range','時間範圍')+' · '+activeLabel);
-    menu.setAttribute('aria-label',w('时间范围','Date range','時間範圍'));
-    $('range-from').setAttribute('aria-label',w('开始日期','Start date','開始日期'));
-    $('range-to').setAttribute('aria-label',w('结束日期','End date','結束日期'));
+    trigger.setAttribute('aria-label',language.t('usageDateRange')+' · '+activeLabel);
+    menu.setAttribute('aria-label',language.t('usageDateRange'));
+    $('range-from').setAttribute('aria-label',language.t('usageStartDate'));
+    $('range-to').setAttribute('aria-label',language.t('usageEndDate'));
     $('range-from').hidden=rangePreset!=='custom';$('range-to').hidden=rangePreset!=='custom';
     if($('range-from').value!==customFrom)$('range-from').value=customFrom;
     if($('range-to').value!==customTo)$('range-to').value=customTo;
     const tierBtn=$('tier-merge-toggle');
     if(tierBtn){
-      const lbl=w('合并档位','Merge tiers','合併檔位');
+      const lbl=language.t('usageMergeTiers');
       if(tierBtn.textContent!==lbl)tierBtn.textContent=lbl;
       tierBtn.setAttribute('aria-pressed',String(mergeTiers));
-      tierBtn.title=mergeTiers?w('当前按基础模型合并思考档位，点击展开各档位','Thinking tiers are merged by base model; click to split by tier','目前依基礎模型合併思考檔位，點擊展開各檔位'):w('当前按思考档位分别统计，点击合并同模型档位','Showing each thinking tier separately; click to merge by base model','目前依思考檔位分別統計，點擊合併同模型檔位');
+      tierBtn.title=language.t(mergeTiers?'usageMergeTiersHint':'usageSplitTiersHint');
     }
   };
   function renderChart(){
@@ -755,20 +760,20 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     const range=base?h.clampRange(base,firstDate,todayStr):null;
     if(range){
       for(const b of h.chartBuckets(range,period))buckets.push(totals(b.from,b.to,true));
-      text('range-label',range.from+' – '+range.to);
+      text('range-label',dateRangeText(range.from,range.to));
       $('next').disabled=range.to>=todayStr;
     }else if(rangePreset!=='default'){
       $('next').disabled=true;
     }else{
-    if(period==='day'){const start=month(anchor,0),end=add(month(anchor,1),-1);for(let date=start;date<=end;date=add(date,1))buckets.push(totals(date,date,true));text('range-label',start.slice(0,7));}
-    else if(period==='week'){const start=add(week(anchor),-(weekCount-1)*7);for(let i=0;i<weekCount;i++){const from=add(start,i*7);buckets.push(totals(from,add(from,6),true));}text('range-label',start.slice(5)+' – '+add(week(anchor),6).slice(5));}
-    else{for(let i=-(monthCount-1);i<=0;i++){const from=month(anchor,i);buckets.push(totals(from,add(month(from,1),-1),true));}text('range-label',buckets[0].from.slice(0,7)+' – '+month(anchor,0).slice(0,7));}
+    if(period==='day'){const start=month(anchor,0),end=add(month(anchor,1),-1);for(let date=start;date<=end;date=add(date,1))buckets.push(totals(date,date,true));text('range-label',dateText(start,{year:'numeric',month:'short'}));}
+    else if(period==='week'){const start=add(week(anchor),-(weekCount-1)*7);for(let i=0;i<weekCount;i++){const from=add(start,i*7);buckets.push(totals(from,add(from,6),true));}text('range-label',dateRangeText(start,add(week(anchor),6),{month:'short',day:'numeric'}));}
+    else{for(let i=-(monthCount-1);i<=0;i++){const from=month(anchor,i);buckets.push(totals(from,add(month(from,1),-1),true));}text('range-label',dateRangeText(buckets[0].from,month(anchor,0),{year:'numeric',month:'short'}));}
     $('next').disabled=period==='week'?week(anchor)>=week(todayStr):anchor.slice(0,7)>=todayStr.slice(0,7);
     }
     if(!buckets.length){
       lastRenderedRange=null;
       $('legend').replaceChildren();
-      $('axis').replaceChildren();$('plot').replaceChildren();$('plot').append(node('div','chart-empty',w('所选区间无效或暂无用量','Invalid or empty date range','所選區間無效或無用量')));
+      $('axis').replaceChildren();$('plot').replaceChildren();$('plot').append(node('div','chart-empty',language.t('usageInvalidRange')));
       if($('legend-toggle'))$('legend-toggle').hidden=true;
       if($('curve-heat-hint'))$('curve-heat-hint').hidden=true;
       if($('ratio-strip'))$('ratio-strip').hidden=true;
@@ -783,7 +788,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     if(heatHint){
       const showHint=chartMode==='curve'&&spanDays>90;
       heatHint.hidden=!showHint;
-      if(showHint)patchText(heatHint,w('跨度 >90 天 · 切日历热力图','>90d span · Calendar heatmap','跨度 >90 天 · 切日曆熱力圖'));
+      if(showHint)patchText(heatHint,language.t('usageCalendarHeatmapHint'));
     }
     const periodAll=totals(buckets[0].from,buckets.at(-1).to,false);
     const periodModels=value.models.filter(m=>(periodAll.models[m]?.total||0)>0||disabledModels.has(m)).sort((a,b)=>(periodAll.models[b]?.total||0)-(periodAll.models[a]?.total||0)||modelName(a).localeCompare(modelName(b)));
@@ -809,7 +814,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     }else overflowCount=Math.max(0,periodModels.length-(embedded?6:8));
     const canFoldLegend=overflowCount>0;
     $('legend').classList.toggle('is-folded',canFoldLegend&&!legendExpanded);
-    if(toggleBtn){if(canFoldLegend){toggleBtn.hidden=false;toggleBtn.setAttribute('aria-expanded',String(legendExpanded));toggleBtn.textContent=legendExpanded?w('收起图例','Show less','收起圖例'):w(`展开全部 (+${overflowCount})`,`+${overflowCount} more`,`展開全部 (+${overflowCount})`);}else toggleBtn.hidden=true;}
+    if(toggleBtn){if(canFoldLegend){toggleBtn.hidden=false;toggleBtn.setAttribute('aria-expanded',String(legendExpanded));toggleBtn.textContent=legendExpanded?language.t('usageLegendLess'):language.t('usageLegendMore',{count:overflowCount});}else toggleBtn.hidden=true;}
     const max=Math.max(1,...buckets.map(b=>b.total)),ceiling=max>1?Math.ceil(max/(10**Math.floor(Math.log10(max))))*10**Math.floor(Math.log10(max)):1;
     patchKeyed($('axis'),[0,1,2,3,4],i=>i,()=>node('span',''),(label,i)=>{
       patchText(label,compact(ceiling*i/4));
@@ -820,7 +825,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     const surfW=surface.clientWidth||0,dayStep=embedded&&surfW>0?(surfW<300?7:surfW<360?5:3):3,weekStep=embedded&&surfW>0?(surfW<300?3:surfW<360?2:1):1,monthStep=embedded&&surfW>0&&surfW<300?2:1,compactMonth=embedded&&surfW>0&&surfW<320,endYear=buckets.at(-1).from.slice(0,4);
     const keepLabel=(i,step)=>step<=1||(i===buckets.length-1||(i%step===0&&buckets.length-1-i>=Math.ceil(step/2)));
     const crossMonthDay=period==='day'&&(rangePreset!=='default'||buckets[0].from.slice(0,7)!==buckets.at(-1).from.slice(0,7)||!buckets[0].from.endsWith('-01'));
-    const xLabelText=(bucket,i)=>period==='day'?(crossMonthDay?bucket.from.slice(5):String(i+1)):period==='week'?bucket.from.slice(5):monthAxisLabel(bucket.from.slice(0,7),i,endYear,compactMonth);
+    const xLabelText=(bucket,i)=>period==='day'?dateText(bucket.from,crossMonthDay?{month:'numeric',day:'numeric'}:{day:'numeric'}):period==='week'?dateText(bucket.from,{month:'numeric',day:'numeric'}):monthAxisLabel(bucket.from.slice(0,7),i,endYear,compactMonth);
     let adaptiveThin=null;
     if(buckets.length>1&&(period==='month'||crossMonthDay||rangePreset!=='default')){
       const est=buckets.map((b,i)=>xLabelText(b,i).length*7+8);
@@ -841,7 +846,7 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
       const pts=buckets.map((b,i)=>{
         const x=buckets.length===1?W/2:((i+0.5)/buckets.length)*W;
         const y=H-((b.total||0)/ceiling)*(H-padTop);
-        return{x,y,value:b.total||0,label:b.from===b.to?b.from.slice(5):`${b.from.slice(5)}–${b.to.slice(5)}`};
+        return{x,y,value:b.total||0,label:dateRangeText(b.from,b.to,{month:'numeric',day:'numeric'})};
       });
       const bez=h.buildSmoothBezierPath(pts,H);
       const area=document.createElementNS(svgNS,'path');area.setAttribute('class','curve-area');area.setAttribute('d',bez.areaPath);
@@ -883,8 +888,8 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
       bindBucket(button,bucket);$('plot').append(button);
     }
     }
-    if(!buckets.some(b=>b.total))$('plot').append(node('div','chart-empty',w('所选时段暂无用量记录','No usage recorded in this period','所選時段尚無用量記錄')));
-    const headLabels=[w('模型','Model','模型'),w('总 Token','Total tokens','總 Token'),w('未缓存输入','Uncached input','未快取輸入'),w('缓存读取','Cache read','快取讀取'),w('缓存命中率','Cache hit','快取命中率'),w('缓存写入','Cache write','快取寫入'),w('输出','Output','輸出')];
+    if(!buckets.some(b=>b.total))$('plot').append(node('div','chart-empty',language.t('usageEmptyPeriod')));
+    const headLabels=['reqColModel','usageTotalTokens','cacheMiss','cacheRead','insightsKpiCache','cacheWrite','reqColOutput'].map(key=>language.t(key));
     patchKeyed($('table-head'),headLabels,(_,i)=>i,()=>node('th',''),(th,label)=>patchText(th,label));
     const rangeTotals=totals(buckets[0].from,buckets.at(-1).to,true);
     const rangeUncached=Object.values(rangeTotals.models).reduce((n,r)=>n+(r.uncached||0),0);
@@ -892,12 +897,12 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     const rangeWrite=Object.values(rangeTotals.models).reduce((n,r)=>n+(r.cacheWrite||0),0);
     const rangeOutput=Object.values(rangeTotals.models).reduce((n,r)=>n+(r.output||0),0);
     const rangeInput=rangeUncached+rangeRead+rangeWrite;
-    const rangeHit=rangeInput>0?` · ${w('缓存命中','Cache hit','快取命中')} ${(rangeRead/rangeInput*100).toFixed(1)}%`:'';
+    const rangeHit=rangeInput>0?` · ${language.t('reqColCache')} ${(rangeRead/rangeInput*100).toFixed(1)}%`:'';
     if(!chartSummary.firstChild||chartSummary.childNodes.length!==2){
       chartSummary.replaceChildren(node('strong',''),document.createTextNode(''));
     }
     patchText(chartSummary.firstChild,compact(rangeTotals.total)+' Token');
-    patchText(chartSummary.lastChild,' · '+w(`${full(rangeTotals.requests)} 次请求`,`${full(rangeTotals.requests)} requests`,`${full(rangeTotals.requests)} 次請求`)+rangeHit);
+    patchText(chartSummary.lastChild,' · '+language.t('trendSample',{n:full(rangeTotals.requests)})+rangeHit);
     const ratioStrip=$('ratio-strip');
     if(ratioStrip){
       const ratioTotal=rangeUncached+rangeRead+rangeOutput;
@@ -907,9 +912,9 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
         $('ratio-seg-cache').style.width=`${(rangeRead/ratioTotal*100).toFixed(2)}%`;
         $('ratio-seg-output').style.width=`${(rangeOutput/ratioTotal*100).toFixed(2)}%`;
         const ratioItems=[
-          ['uncached','ratio-seg-uncached',w('新输入','New input','新輸入'),rangeUncached],
-          ['cache','ratio-seg-cache',w('缓存读取','Cache read','快取讀取'),rangeRead],
-          ['output','ratio-seg-output',w('输出','Output','輸出'),rangeOutput],
+          ['uncached','ratio-seg-uncached',language.t('usageNewInput'),rangeUncached],
+          ['cache','ratio-seg-cache',language.t('cacheRead'),rangeRead],
+          ['output','ratio-seg-output',language.t('reqColOutput'),rangeOutput],
         ];
         patchKeyed($('ratio-meta'),ratioItems,it=>it[0],it=>{
           const wrap=node('span','ratio-item'),dot=node('i','ratio-dot '+it[1]),lbl=document.createElement('span'),val=document.createElement('strong');
@@ -943,8 +948,8 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     const tableToolbar=$('table-toolbar');
     if(tableToolbar){
       tableToolbar.hidden=modelEntries.length<2;
-      patchText($('table-sort-label'),w('排序','Sort by','排序'));
-      const sortLabels={total:w('总 Token','Tokens','總 Token'),hit:w('缓存命中','Cache hit','快取命中'),output:w('输出','Output','輸出'),requests:w('请求数','Calls','請求數')};
+      patchText($('table-sort-label'),language.t('usageSortBy'));
+      const sortLabels={total:language.t('usageSortTokens'),hit:language.t('reqColCache'),output:language.t('reqColOutput'),requests:language.t('usageCalls')};
       for(const b of $('table-sort-seg').querySelectorAll('button')){
         patchText(b,sortLabels[b.dataset.tableSort]||'');
         patchAttr(b,'aria-pressed',String(b.dataset.tableSort===tableSort));
@@ -966,12 +971,12 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
       const label=row.children[0],dot=label.children[0],nameNode=label.children[1],badge=label.children[2];
       dot.style.setProperty('--model-color',color(model));
       patchText(nameNode,modelName(model));
-      const tiers=tierEntries(r,w('标准','Standard','標準'));
+      const tiers=tierEntries(r,language.t('usageStandardTier'));
       if(tiers.length>1){
         badge.hidden=false;
-        patchText(badge,w(`${tiers.length} 档`,`${tiers.length} tiers`,`${tiers.length} 檔`));
+        patchText(badge,language.t('usageTierCount',{count:tiers.length}));
         const breakdown=tiers.map(([tier,tr])=>`${tier}: ${full(tr.total)}`).join('\n');
-        badge.title=row.title=w('档位明细','Tier breakdown','檔位明細')+'\n'+breakdown;
+        badge.title=row.title=language.t('usageTierBreakdown')+'\n'+breakdown;
       }else{
         badge.hidden=true;badge.title='';row.title='';
       }
@@ -984,29 +989,35 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     });
     for(const b of view.querySelectorAll('[data-period]'))b.setAttribute('aria-pressed',String(b.dataset.period===period));
     for(const b of view.querySelectorAll('[data-chart-mode]')){
-      patchText(b,b.dataset.chartMode==='bars'?w('柱状','Bars','柱狀'):w('曲线','Curve','曲線'));
+      patchText(b,language.t(b.dataset.chartMode==='bars'?'usageChartBars':'usageChartCurve'));
       patchAttr(b,'aria-pressed',String(b.dataset.chartMode===chartMode));
     }
     syncTableOverflow();
     if(pendingScrollChart){pendingScrollChart=false;const wrap=view.querySelector('.chart-wrap');const lastIdx=buckets.findLastIndex(b=>b.total>0);const align=()=>{if(!disposed&&wrap&&wrap.scrollWidth>wrap.clientWidth){wrap.scrollLeft=lastIdx>=Math.floor(buckets.length/2)?Math.max(0,wrap.scrollWidth-wrap.clientWidth):0;}};align();requestAnimationFrame(align);}
   }
   function render(){
+    surface.lang=page.lang=language.locale;
+    text('title',language.t('usageOverviewTitle'));dialog?.setAttribute('aria-label',language.t('usageOverviewTitle'));
+    languagePicker?.update();
+    for(const [id,key]of [['locale','language'],['refresh','usageRefresh'],['close','settingsClose'],['previous','usagePrevious'],['next','usageNext']]){
+      const label=language.t(key);$(id).setAttribute('aria-label',label);$(id).title=label;
+    }
     renderGuide();
     if(!value){
       closeYear(false);closeRange(false);hideTip();$('overview').hidden=true;$('details').hidden=true;$('usage-waiting').hidden=false;
       const sc=$('scope-controls');if(sc)sc.hidden=typeof onScope!=='function';
-    text('usage-waiting',w('正在重新连接统计…','Reconnecting usage…','正在重新連線統計資料…'));text('subtitle',w('正在重新连接本机统计','Reconnecting local usage','正在重新連線本機統計'));text('coverage','');text('timezone','');$('alert').hidden=true;
+    text('usage-waiting',language.t('usageReconnecting'));text('subtitle',language.t('usageLocalReconnecting'));text('coverage','');text('timezone','');$('alert').hidden=true;
       for(const metric of $('totals').children){metric.title='';metric.querySelector('.value')?.replaceChildren(node('span','','—'));}
       return;
     }
     $('usage-waiting').hidden=true;
     syncPalette();
     const activeScope=pendingScope||(value.scope==='local'?'local':'account');
-    text('title',w('用量统计','Token usage','用量統計'));dialog?.setAttribute('aria-label',w('用量统计','Token usage','用量統計'));text('subtitle',activeScope==='local'?w(`本机 ${hostLabel} · 全部流经统计`,`Local ${hostLabel} · all local`,`本機 ${hostLabel} · 本機全部`):w(`本机 ${hostLabel} · 当前账号`,`Local ${hostLabel} · current account`,`本機 ${hostLabel} · 目前帳號`));
+    text('subtitle',language.t(activeScope==='local'?'usageSubtitleLocal':'usageSubtitleAccount',{host:hostLabel}));
     const scopeControls=$('scope-controls');if(scopeControls){
       const hideControls=typeof onScope!=='function';
       if(scopeControls.hidden!==hideControls)scopeControls.hidden=hideControls;
-      const scopeLabel=w('统计范围','Usage scope','統計範圍');
+      const scopeLabel=language.t('usageScopeLabel');
       if(scopeControls.getAttribute('aria-label')!==scopeLabel)scopeControls.setAttribute('aria-label',scopeLabel);
       if(scopeControls.dataset.activeScope!==activeScope)scopeControls.dataset.activeScope=activeScope;
       for(const b of scopeControls.querySelectorAll('button')){
@@ -1016,23 +1027,22 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
       }
     }
     if(value.scope==='account'&&value.accountAvailable===false&&!scopeLoading){
-      text('overview-tab',w('概览','Overview','概覽'));text('details-tab',w('详情','Details','詳細資料'));
+      text('overview-tab',language.t('usageTabOverview'));text('details-tab',language.t('usageTabDetails'));
       closeYear(false);closeRange(false);hideTip();$('overview').hidden=true;$('details').hidden=true;$('usage-waiting').hidden=false;
-      text('usage-waiting',w('当前未检测到登录账号，可切换到「本机全部」查看统计，或在 Antigravity 登录后重试。','No signed-in account detected. Switch to All local or sign in to view account usage.','目前未偵測到登入帳號，可切換至「本機全部」檢視統計，或於 Antigravity 登入後重試。'));
-      languagePicker?.update();for(const [id,label]of [['locale',language.t('language')],['refresh',w('刷新用量','Refresh usage','重新整理用量')],['close',w('关闭','Close','關閉')]]){$(id).setAttribute('aria-label',label);$(id).title=label;}
+      text('usage-waiting',language.t('usageNoAccount'));
       for(const metric of $('totals').children){metric.title='';metric.querySelector('.value')?.replaceChildren(node('span','','—'));}
       text('coverage','');text('timezone','');$('alert').hidden=true;return;
     }
-    text('overview-tab',w('活动概览','Activity','活動總覽'));text('details-tab',w('用量详情','Usage details','用量詳細資料'));text('activity-title',w('Token 活动','Token activity','Token 活動'));text('detail-title',w('按模型统计','Usage by model','依模型統計'));
-    languagePicker?.update();for(const [id,label]of [['locale',language.t('language')],['refresh',w('刷新用量','Refresh usage','重新整理用量')],['close',w('关闭','Close','關閉')]]){$(id).setAttribute('aria-label',label);$(id).title=label;}text('less',w('少','Less','少'));text('more',w('多','More','多'));text('selection-details',w('查看明细','View breakdown','檢視明細'));
-    for(const b of view.querySelectorAll('[data-heat]'))b.textContent=b.dataset.heat==='day'?w('每天','Daily','每日'):w('每周','Weekly','每週');
-    for(const b of view.querySelectorAll('[data-period]'))b.textContent=({day:w('天','Day','日'),week:w('周','Week','週'),month:w('月','Month','月')})[b.dataset.period];
+    text('overview-tab',language.t('usageTabActivity'));text('details-tab',language.t('usageTabUsageDetails'));text('activity-title',language.t('usageActivityTitle'));text('detail-title',language.t('usageByModel'));
+    text('less',language.t('insightsHeatmapLess'));text('more',language.t('insightsHeatmapMore'));text('selection-details',language.t('usageViewBreakdown'));
+    for(const b of view.querySelectorAll('[data-heat]'))b.textContent=language.t(b.dataset.heat==='day'?'usageDaily':'usageWeekly');
+    for(const b of view.querySelectorAll('[data-period]'))b.textContent=language.t(({day:'usagePeriodDay',week:'usagePeriodWeek',month:'usagePeriodMonth'})[b.dataset.period]);
     $('overview-tab').setAttribute('aria-selected',String(tab==='overview'));$('details-tab').setAttribute('aria-selected',String(tab==='details'));$('overview').hidden=tab!=='overview';$('details').hidden=tab!=='details';
     patchKeyed($('totals'),[
-      ['today',w('今日用量','Today','今日用量'),value.todayTokens],
-      ['week',w('本周用量','This week','本週用量'),value.weekTokens],
-      ['month',w('本月用量','This month','本月用量'),value.monthTokens],
-      ['all',w('累计用量','All time','累積用量'),value.totalTokens],
+      ['today',language.t('usageToday'),value.todayTokens],
+      ['week',language.t('usageWeek'),value.weekTokens],
+      ['month',language.t('usageMonth'),value.monthTokens],
+      ['all',language.t('usageTotal'),value.totalTokens],
     ],it=>it[0],()=>{
       const metric=node('div','metric'),lbl=node('label',''),val=node('div','value'),num=document.createElement('span'),unit=node('span','unit','Token');
       val.append(num,unit);metric.append(lbl,val);return metric;
@@ -1049,16 +1059,16 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     const years=[];const first=Number(value.firstDate?.slice(0,4)||todayStr.slice(0,4)),currentYear=Number(todayStr.slice(0,4)),minimum=Math.max(first,currentYear-10);for(let y=currentYear;y>=minimum;y--)years.push(y);
     if($('year').dataset.years!==years.join(',')){
       $('year-menu').replaceChildren(...years.map(y=>{const option=node('button','year-option');option.type='button';option.dataset.year=String(y);option.setAttribute('role','option');option.tabIndex=-1;
-        setMarkup(option,'<span></span><svg class="year-check" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7"/></svg>');option.firstElementChild.textContent=String(y);
+        setMarkup(option,'<span></span><svg class="year-check" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8 3 3 7-7"/></svg>');option.firstElementChild.textContent=dateText(y+'-01-01',{year:'numeric'});
         option.addEventListener('click',()=>{year=String(y);pendingScrollHeat=embedded;syncYear();closeYear();renderHeat();});return option;}));$('year').dataset.years=years.join(',');
     }
     syncYear();
-    text('coverage',w(`已记录 ${full(value.requests)} 次请求${value.firstDate?' · 始于 '+value.firstDate:''}`,`${full(value.requests)} requests recorded${value.firstDate?' · since '+value.firstDate:''}`,`已記錄 ${full(value.requests)} 次請求${value.firstDate?' · 起始於 '+value.firstDate:''}`));
-    text('timezone',value.timeZone+' · '+(value.syncing||value.retryingConversations>0?w('正在同步历史…','Syncing history…','正在同步歷程記錄…'):w('本地统计','Local usage','本機統計')));
-    const alerts=[];if(value.unknownRequests)alerts.push(w(`${value.unknownRequests} 次请求日期未知，共 ${compact(value.unknownTokens)} Token`,`${value.unknownRequests} undated requests · ${compact(value.unknownTokens)} tokens`,`${value.unknownRequests} 次請求日期未知，共 ${compact(value.unknownTokens)} Token`));
+    text('coverage',language.t(value.firstDate?'usageCoverageSince':'usageCoverage',{requests:full(value.requests),date:value.firstDate?dateText(value.firstDate):''}));
+    text('timezone',value.timeZone+' · '+language.t(value.syncing||value.retryingConversations>0?'usageSyncingHistory':'usageLocalStatistics'));
+    const alerts=[];if(value.unknownRequests)alerts.push(language.t('usageUndatedRequests',{requests:value.unknownRequests,tokens:compact(value.unknownTokens)}));
     const confirmedMissing=value.confirmedMissingConversations??(value.syncing?0:value.missingConversations);
-    if(value.unreadableFiles||confirmedMissing>0&&!value.syncing||value.persistenceError)alerts.push(w('部分记录暂不可读取，用量可能不完整','Some records are unavailable; usage may be incomplete','部分記錄暫無法讀取，用量可能不完整'));
-    if(value.partialRequests>0)alerts.push(w(`${full(value.partialRequests)} 次请求缺少部分 Token 字段`,`${full(value.partialRequests)} requests missing a token field`,`${full(value.partialRequests)} 次請求缺少部分 Token 欄位`));
+    if(value.unreadableFiles||confirmedMissing>0&&!value.syncing||value.persistenceError)alerts.push(language.t('usageIncompleteRecords'));
+    if(value.partialRequests>0)alerts.push(language.t('usagePartialRequests',{requests:full(value.partialRequests)}));
     $('alert').hidden=!alerts.length;text('alert',alerts.join(' · '));
     if(tab==='overview')renderHeat();else renderChart();
   }
@@ -1096,8 +1106,8 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
   for(const b of view.querySelectorAll('[data-heat]'))b.addEventListener('click',()=>{heatMode=b.dataset.heat;pendingScrollHeat=embedded;renderHeat();});
   for(const b of view.querySelectorAll('[data-period]'))b.addEventListener('click',()=>{period=b.dataset.period;pendingScrollChart=embedded;renderChart();});
   function syncYear(){
-    text('year-label',String(year));$('year').setAttribute('aria-label',w('选择年份','Select year','選取年份')+' · '+year);$('year-menu').setAttribute('aria-label',w('年份','Year','年份'));
-    for(const option of $('year-menu').children)option.setAttribute('aria-selected',String(option.dataset.year===String(year)));
+    text('year-label',dateText(year+'-01-01',{year:'numeric'}));$('year').setAttribute('aria-label',language.t('usageSelectYear')+' · '+dateText(year+'-01-01',{year:'numeric'}));$('year-menu').setAttribute('aria-label',language.t('usageYear'));
+    for(const option of $('year-menu').children){option.setAttribute('aria-selected',String(option.dataset.year===String(year)));patchText(option.firstElementChild,dateText(option.dataset.year+'-01-01',{year:'numeric'}));}
   }
   function closeYear(restore=true){if(!$('year-menu').matches(':popover-open'))return;$('year-menu').hidePopover();$('year').setAttribute('aria-expanded','false');if(restore)$('year').focus({preventScroll:true});}
   function positionYear(){
@@ -1199,12 +1209,12 @@ const {baseModelName,mergeModelTiers}=usageTierHelpers;
     lastKey=rawValue?contentKey(rawValue):'';
     renderChart();
   });
-  const languagePicker=embedded?null:language.mountLanguagePicker({button:$('locale'),label:$('locale-label'),parent:dialog,choose:onLanguage});
+  const languagePicker=embedded?null:language.mountLanguagePicker({button:$('locale'),parent:dialog,choose:onLanguage});
   $('refresh').addEventListener('click',async()=>{
     if(busy||disposed)return;busy=true;const button=$('refresh'),turn=600,started=performance.now();button.disabled=true;button.setAttribute('aria-busy','true');
     refreshMotion=button.querySelector('svg').animate([{transform:'rotate(0deg)'},{transform:'rotate(360deg)'}],{duration:turn,iterations:Infinity});
     try{await onRefresh();}
-    catch{if(!disposed){text('alert',w('暂时无法刷新，请稍后重试','Refresh unavailable. Try again shortly.','暫時無法重新整理，請稍後重試'));$('alert').hidden=false;}}
+    catch{if(!disposed){text('alert',language.t('usageRefreshFailed'));$('alert').hidden=false;}}
     finally{
       // Fast requests still paint one whole turn. Slow requests finish their
       // current turn, so cancel never snaps a half-rotated icon back to zero.

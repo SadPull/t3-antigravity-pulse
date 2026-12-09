@@ -19,6 +19,7 @@ module.exports = function createHostSettings({
   stripMode,
   barPlacement,
   barVisualStyle,
+  barGithub,
   turnFooter,
   sidebarDashboard,
   quotaFetch,
@@ -28,6 +29,9 @@ module.exports = function createHostSettings({
   handoffSkill,
   accountSwitcher = null,
   accounts = null,
+  onNavigateConversation = null,
+  getHostPreferences = null,
+  onPanelPreferences = null,
   panelUrl = '',
   version = '',
   allowNested = false,
@@ -41,8 +45,12 @@ module.exports = function createHostSettings({
 
   const STYLE_ID = 'ag-pulse-host-settings-style';
   const NAV_TEST_ID = 'sidebar-nav-item-antigravity-pulse';
+  const PANEL_PLUGIN_URL_PREFIX = 'plugin://antigravity-pulse--panel-';
   const PRESET_SWATCHES = ['#315fc4', '#0284c7', '#7c3aed', '#16a34a', '#d97706', '#d97757'];
   const CHIP_NAMES = { speed: 'barChipSpeed', cache: 'barChipCache', quota: 'barChipQuota', context: 'barChipContext' };
+  const VALID_PANEL_THEMES = ['host', 'tokyo-night', 'catppuccin', 'nord', 'warm-paper', 'matcha'];
+  const VALID_WALLPAPER_PRESETS = ['aurora', 'dawn', 'nebula', 'paper-grain'];
+  const BAR_COLOR_KEYS = ['speed', 'token', 'quota', 'context', 'cacheHit', 'cacheHitHigh', 'cacheHitMid', 'cacheHitLow', 'cacheHitCold'];
   const t = (key, vars) => (typeof language?.t === 'function' ? language.t(key, vars) : key);
 
   let disposed = false;
@@ -62,16 +70,23 @@ module.exports = function createHostSettings({
   let dashWrapEl = null;
   let dashFrameEl = null;
   let dashFrameSrc = '';
+  let dashFrameBaseKey = '';
+  let dashFrameLoaded = false;
   let pendingInspectCid = '';
+  let pendingInspectMsg = null;
   let settingsScrollEl = null;
   let panelRootEl = null;
   let panelThemeController = null;
+  let languagePicker = null;
   let sidebarClickHandler = null;
   let windowPopstateHandler = null;
   let windowKeydownHandler = null;
+  let activePreferenceSender = null;
+  const pushedPrefsByWindow = typeof WeakMap === 'function' ? new WeakMap() : null;
   let observer = null;
   let scanFrame = null;
   let lastSig = '';
+  let lastPanelBaseKey = '';
   let draggingChipId = null;
   let accountPollTimer = null;
   let accountEpoch = 0;
@@ -98,7 +113,7 @@ module.exports = function createHostSettings({
     relaunchState: '',
   };
 
-  const navLabelText = () => (language?.language === 'zh-CN' ? 'agy 仪表盘' : language?.language === 'zh-TW' ? 'agy 儀表板' : 'agy dashboard');
+  const navLabelText = () => `agy ${t('workspaceTabDashboard')}`;
   const readLocationPath = () => (typeof win?.location?.pathname === 'string' ? win.location.pathname : '');
 
   function ensureGlobalStyle() {
@@ -116,7 +131,7 @@ module.exports = function createHostSettings({
       '[data-ag-pulse-nav-active="true"] [data-testid="sidebar-navigation-items"] > :not([data-testid="sidebar-nav-item-antigravity-pulse"]){background:transparent !important;}',
       '[data-ag-pulse-nav-active="true"] [data-testid="sidebar-navigation-items"] > :not([data-testid="sidebar-nav-item-antigravity-pulse"]) > a[href]{background:transparent !important;}',
       '[data-ag-pulse-settings-active="true"] > :not([data-ag-pulse-settings-panel="true"]){display:none !important;}',
-      '[data-ag-pulse-settings-panel="true"]{display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;background:var(--background,var(--pulse-background,transparent));}',
+      '[data-ag-pulse-settings-panel="true"]{display:flex;flex-direction:column;flex:1 1 0%;min-height:0;width:100%;height:100%;overflow:hidden;background:var(--background,var(--pulse-background,transparent));}',
       '[data-ag-pulse-settings-panel="true"][hidden]{display:none !important;}',
     ].join('');
     doc.head.appendChild(styleEl);
@@ -326,6 +341,7 @@ module.exports = function createHostSettings({
       '.hs-seg-btn:hover{color:var(--pulse-foreground,#e1e3e7);}',
       '.hs-seg-btn[aria-pressed="true"]{background:var(--pulse-selected,#444950);color:var(--pulse-foreground,#e1e3e7);font-weight:600;}',
       '.hs-seg-btn[data-save-failed="true"]{outline:1px solid var(--pulse-danger,#e99b9b);}',
+      '[data-language-picker][data-save-failed="true"]{color:var(--pulse-warning)!important;text-decoration:underline dotted;}',
       '.hs-colors{display:flex;flex-direction:column;gap:8px;padding-top:4px;}',
       '.hs-color-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}',
       '.hs-color-label{font-size:12px;color:var(--pulse-foreground,#e1e3e7);}',
@@ -432,6 +448,7 @@ module.exports = function createHostSettings({
     if (stripMode?.error) return t('stripModeSaveFailed');
     if (barPlacement?.error) return t('barPlacementSaveFailed');
     if (barVisualStyle?.error) return t('barVisualStyleSaveFailed');
+    if (barGithub?.error) return t('barGithubSaveFailed');
     if (turnFooter?.error) return t('turnFooterSaveFailed');
     if (sidebarDashboard?.error) return t('sidebarDashboardSaveFailed');
     if (quotaFetch?.error) return t('quotaFetchSaveFailed');
@@ -491,6 +508,7 @@ module.exports = function createHostSettings({
     void speedStyle?.choose?.('minimal');
     void barPlacement?.choose?.('inline');
     void barVisualStyle?.choose?.('pill');
+    void barGithub?.choose?.(true);
     void turnFooter?.choose?.(true);
     void sidebarDashboard?.choose?.(true);
     void quotaFetch?.choose?.(true);
@@ -499,27 +517,212 @@ module.exports = function createHostSettings({
     void handoff?.choose?.(false);
     void handoffSkill?.choose?.(false);
     if (accountSwitcher?.choose) {
-      clearAccountPoll();
-      accountState.loaded = false;
-      accountState.loading = false;
-      accountState.data = null;
-      accountState.error = '';
-      accountState.info = '';
-      accountState.showImportPanel = false;
-      accountState.showFallbackGuide = false;
-      accountState.confirmRemoveId = '';
+      resetAccountSwitcherUiState();
       void accountSwitcher.choose(false);
     }
   }
 
   function isAccountSwitcherEnabled() {
-    return accountSwitcher ? accountSwitcher.enabled === true : true;
+    return Boolean(accountSwitcher && accountSwitcher.enabled === true);
   }
 
+  function hasAccountSwitcherUiState() {
+    return Boolean(
+      accountPollTimer !== null
+      || accountState.loaded
+      || accountState.loading
+      || accountState.busy
+      || accountState.data
+      || accountState.error
+      || accountState.info
+      || accountState.confirmRemoveId
+      || accountState.showFallbackGuide
+      || accountState.showImportPanel
+      || accountState.importScanning
+      || accountState.importPathDraft
+      || accountState.importActivePath
+      || accountState.importScan
+      || accountState.pickingFile
+      || accountState.pasteDraft,
+    );
+  }
+
+  function resetAccountSwitcherUiState() {
+    clearAccountPoll();
+    accountEpoch++;
+    accountState.loaded = false;
+    accountState.loading = false;
+    accountState.busy = false;
+    accountState.switchingId = '';
+    accountState.data = null;
+    accountState.error = '';
+    accountState.info = '';
+    accountState.confirmRemoveId = '';
+    accountState.showFallbackGuide = false;
+    accountState.showImportPanel = false;
+    accountState.importScanning = false;
+    accountState.importPathDraft = '';
+    accountState.importActivePath = null;
+    accountState.importScan = null;
+    accountState.pickingFile = false;
+    accountState.pasteDraft = '';
+    accountState.copiedLink = false;
+    accountState.relaunchState = '';
+  }
+
+  function normalizePanelBaseUrl(rawUrl) {
+    if (typeof rawUrl !== 'string' || !rawUrl.trim()) return '';
+    const trimmed = rawUrl.trim();
+    try {
+      const parsed = new URL(trimmed, win?.location?.origin || 'https://127.0.0.1');
+      parsed.searchParams.delete('conversationId');
+      parsed.searchParams.delete('inspect');
+      parsed.searchParams.delete('hostNav');
+      return parsed.toString();
+    } catch {
+      return trimmed;
+    }
+  }
+
+  function isOwnDashboardFrame(frame) {
+    if (!frame || frame === dashFrameEl) return true;
+    return frame.getAttribute?.('data-ag-pulse-dashboard-frame') === 'true';
+  }
+
+  function extractBridgeablePreferences(raw, { includeDefaultHostI18n = false } = {}) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out = {};
+    if (language.isLanguage(raw.language)) out.language = raw.language;
+    if (['minimal', 'bolt'].includes(raw.speedStyle)) out.speedStyle = raw.speedStyle;
+    if (['both', 'auto', 'compact', 'weekly'].includes(raw.quotaDisplay)) out.quotaDisplay = raw.quotaDisplay;
+    if (typeof raw.hostUiLocalization === 'boolean') out.hostUiLocalization = raw.hostUiLocalization;
+    else if (includeDefaultHostI18n) out.hostUiLocalization = false;
+    if (['auto', 'light', 'dark'].includes(raw.themeMode)) out.themeMode = raw.themeMode;
+    if (VALID_PANEL_THEMES.includes(raw.panelTheme)) out.panelTheme = raw.panelTheme;
+    if (raw.panelWallpaper && typeof raw.panelWallpaper === 'object' && !Array.isArray(raw.panelWallpaper)) {
+      const wp = raw.panelWallpaper;
+      if (wp.type === 'none' || (wp.type === 'preset' && VALID_WALLPAPER_PRESETS.includes(wp.id))) {
+        out.panelWallpaper = {
+          type: wp.type,
+          ...(wp.type === 'preset' ? { id: wp.id } : {}),
+          ...(typeof wp.scrim === 'number' && Number.isFinite(wp.scrim) ? { scrim: wp.scrim } : {}),
+          ...(typeof wp.blur === 'number' && Number.isFinite(wp.blur) ? { blur: wp.blur } : {}),
+          ...(typeof wp.cardOpacity === 'number' && Number.isFinite(wp.cardOpacity) ? { cardOpacity: wp.cardOpacity } : {}),
+          rev: Number.isSafeInteger(wp.rev) && wp.rev >= 0 ? wp.rev : 0,
+        };
+      }
+    }
+    if (raw.barColors && typeof raw.barColors === 'object' && !Array.isArray(raw.barColors)) {
+      const colors = {};
+      for (const k of BAR_COLOR_KEYS) {
+        const val = raw.barColors[k];
+        if (typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim())) {
+          colors[k] = val.trim().toLowerCase();
+        }
+      }
+      out.barColors = colors;
+    }
+    if (['local', 'account'].includes(raw.usageScope)) out.usageScope = raw.usageScope;
+    if (typeof raw.handoff === 'boolean') out.handoff = raw.handoff;
+    if (typeof raw.handoffSkill === 'boolean') out.handoffSkill = raw.handoffSkill;
+    if (raw.languageGuideDismissed === true) out.languageGuideDismissed = true;
+    if (raw.usageGuideDismissed === true) out.usageGuideDismissed = true;
+    return out;
+  }
+
+  function listPanelFrameWindows() {
+    const out = [];
+    if (dashFrameEl?.contentWindow) out.push(dashFrameEl.contentWindow);
+    const frames = doc?.querySelectorAll?.('iframe[src]')
+      || doc?.documentElement?.querySelectorAll?.('iframe[src]')
+      || [];
+    for (const frame of frames) {
+      if (isOwnDashboardFrame(frame) || frame.isConnected === false) continue;
+      const src = frame.getAttribute?.('src') || '';
+      if (!src.startsWith(PANEL_PLUGIN_URL_PREFIX)) continue;
+      if (frame.contentWindow && !out.includes(frame.contentWindow)) out.push(frame.contentWindow);
+    }
+    return out;
+  }
+
+  function isTrustedPanelWindow(sourceWin) {
+    return Boolean(sourceWin) && listPanelFrameWindows().includes(sourceWin);
+  }
+
+  function pushHostPreferencesToPanels({ targetWin = null, excludeWin = null, force = false } = {}) {
+    if (disposed || typeof getHostPreferences !== 'function') return;
+    const raw = getHostPreferences();
+    if (!raw || typeof raw !== 'object' || raw.error) return;
+    const prefs = extractBridgeablePreferences(raw, { includeDefaultHostI18n: true });
+    if (!Object.keys(prefs).length) return;
+    const serialized = JSON.stringify(prefs);
+    const skipped = excludeWin || activePreferenceSender;
+    const targets = targetWin ? (isTrustedPanelWindow(targetWin) ? [targetWin] : []) : listPanelFrameWindows();
+    for (const frameWin of targets) {
+      if (!frameWin) continue;
+      if (frameWin === skipped) {
+        pushedPrefsByWindow?.set(frameWin, serialized);
+        continue;
+      }
+      if (!force && pushedPrefsByWindow?.get(frameWin) === serialized) continue;
+      try {
+        frameWin.postMessage?.({ type: 'ag-pulse-host-preferences', preferences: prefs }, '*');
+        pushedPrefsByWindow?.set(frameWin, serialized);
+      } catch {}
+    }
+  }
+
+  // Remote SSH windows only register their remote sidecar's plugin:// port, not the local CDP-injected panelUrl.
   function resolvePanelBaseUrl() {
-    if (typeof panelUrl === 'string' && panelUrl) return panelUrl;
-    const auxFrame = doc?.querySelector?.('iframe[src^="plugin://antigravity-pulse--panel-"]');
-    return auxFrame?.getAttribute?.('src') || '';
+    const frames = doc?.querySelectorAll?.('iframe[src]')
+      || doc?.documentElement?.querySelectorAll?.('iframe[src]')
+      || [];
+    let fallbackMountedSrc = '';
+    for (const frame of frames) {
+      if (isOwnDashboardFrame(frame) || frame.isConnected === false) continue;
+      const src = frame.getAttribute?.('src') || '';
+      if (!src.startsWith(PANEL_PLUGIN_URL_PREFIX)) continue;
+      if (frame.getAttribute?.('data-testid') === 'sidecar-iframe') {
+        return normalizePanelBaseUrl(src);
+      }
+      if (!fallbackMountedSrc) fallbackMountedSrc = src;
+    }
+    if (fallbackMountedSrc) return normalizePanelBaseUrl(fallbackMountedSrc);
+    if (typeof panelUrl === 'string' && panelUrl) return normalizePanelBaseUrl(panelUrl);
+    return '';
+  }
+
+  function panelBaseKey(urlStr) {
+    if (!urlStr) return '';
+    try {
+      const u = new URL(urlStr, win?.location?.origin || 'https://127.0.0.1');
+      return `${u.protocol}//${u.host}${u.pathname}?token=${u.searchParams.get('token') || ''}&hostNav=${u.searchParams.get('hostNav') || ''}`;
+    } catch {
+      return urlStr.split('&')[0] || urlStr;
+    }
+  }
+
+  function currentHostConversationId() {
+    const match = String(win?.location?.pathname || '').match(/\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
+    return match ? match[1].toLowerCase() : null;
+  }
+
+  function flushPendingInspectMessage() {
+    if (!dashFrameLoaded || !dashFrameEl || !pendingInspectMsg) return false;
+    const msg = pendingInspectMsg;
+    pendingInspectMsg = null;
+    try {
+      dashFrameEl.contentWindow?.postMessage?.({
+        type: 'ag-pulse-inspect-conversation',
+        conversationId: msg.conversationId,
+        hostConversationId: msg.hostConversationId || null,
+        title: msg.title || '',
+        focusCard: msg.focusCard || null,
+      }, '*');
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function resolvePanelIframeUrl() {
@@ -527,18 +730,24 @@ module.exports = function createHostSettings({
     if (!base) return '';
     const match = String(win?.location?.pathname || '').match(/\/c\/([0-9a-f-]{8,})/i);
     const cid = pendingInspectCid || (match ? match[1] : '');
+    const withHostNav = typeof onNavigateConversation === 'function';
     try {
       const parsed = new URL(base, win?.location?.origin || 'https://127.0.0.1');
       if (cid) parsed.searchParams.set('conversationId', cid);
       else parsed.searchParams.delete('conversationId');
       if (pendingInspectCid) parsed.searchParams.set('inspect', pendingInspectCid);
       else parsed.searchParams.delete('inspect');
+      if (withHostNav) parsed.searchParams.set('hostNav', '1');
+      else parsed.searchParams.delete('hostNav');
       return parsed.toString();
     } catch {
-      if (!cid) return base;
+      const params = [];
+      if (cid) params.push(`conversationId=${encodeURIComponent(cid)}`);
+      if (pendingInspectCid) params.push(`inspect=${encodeURIComponent(pendingInspectCid)}`);
+      if (withHostNav) params.push('hostNav=1');
+      if (!params.length) return base;
       const sep = base.includes('?') ? '&' : '?';
-      const extra = pendingInspectCid ? `&inspect=${encodeURIComponent(pendingInspectCid)}` : '';
-      return `${base}${sep}conversationId=${encodeURIComponent(cid)}${extra}`;
+      return `${base}${sep}${params.join('&')}`;
     }
   }
 
@@ -549,6 +758,8 @@ module.exports = function createHostSettings({
   function ensurePanelHost() {
     if (!mountedContentPane || !mountedContentPane.isConnected) return false;
     if (panelHost && panelHost.parentElement === mountedContentPane) return true;
+    languagePicker?.dispose();
+    languagePicker = null;
     panelHost?.remove?.();
     if (panelThemeController) {
       panelThemeController.dispose?.();
@@ -574,8 +785,15 @@ module.exports = function createHostSettings({
     dashFrameEl.className = 'hs-dash-frame';
     dashFrameEl.setAttribute('data-ag-pulse-dashboard-frame', 'true');
     dashFrameEl.setAttribute('sandbox', 'allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation');
+    dashFrameLoaded = false;
+    dashFrameEl.addEventListener('load', () => {
+      dashFrameLoaded = true;
+      flushPendingInspectMessage();
+      pushHostPreferencesToPanels({ targetWin: dashFrameEl?.contentWindow, force: true });
+    });
     dashWrapEl.appendChild(dashFrameEl);
     dashFrameSrc = '';
+    dashFrameBaseKey = '';
 
     settingsScrollEl = doc.createElement('div');
     settingsScrollEl.className = 'hs-settings-scroll';
@@ -613,6 +831,7 @@ module.exports = function createHostSettings({
       }
     }
     lastSig = '';
+    lastPanelBaseKey = '';
     return true;
   }
 
@@ -682,10 +901,14 @@ module.exports = function createHostSettings({
       dashWrapEl.hidden = !showDash;
       if (showDash && dashFrameEl) {
         const nextSrc = resolvePanelIframeUrl();
-        if (nextSrc && nextSrc !== dashFrameSrc) {
+        const nextBaseKey = panelBaseKey(nextSrc);
+        if (nextSrc && (!dashFrameSrc || nextBaseKey !== dashFrameBaseKey)) {
           dashFrameSrc = nextSrc;
+          dashFrameBaseKey = nextBaseKey;
+          dashFrameLoaded = false;
           dashFrameEl.setAttribute('src', nextSrc);
-          dashFrameEl.src = nextSrc;
+        } else if (dashFrameLoaded && pendingInspectMsg) {
+          flushPendingInspectMessage();
         }
       }
     }
@@ -704,14 +927,14 @@ module.exports = function createHostSettings({
 
   function scheduleAccountPoll() {
     clearAccountPoll();
-    if (disposed || !active || typeof accounts !== 'function') return;
+    if (disposed || !active || !isAccountSwitcherEnabled() || typeof accounts !== 'function') return;
     const needsPoll = accountState.data?.activeLogin?.status === 'completing'
       || accountState.pickingFile
       || Boolean(accountState.data?.activePick);
     if (!needsPoll) return;
     accountPollTimer = setTimeout(() => {
       accountPollTimer = null;
-      if (!disposed && active) void loadAccounts({ silent: true });
+      if (!disposed && active && isAccountSwitcherEnabled()) void loadAccounts({ silent: true });
     }, 1200);
   }
 
@@ -763,7 +986,7 @@ module.exports = function createHostSettings({
   }
 
   async function scanLocalCredentials(rawPath = null) {
-    if (disposed || typeof accounts !== 'function') return;
+    if (disposed || !isAccountSwitcherEnabled() || typeof accounts !== 'function') return;
     const targetPath = typeof rawPath === 'string' && rawPath.trim() ? rawPath.trim() : null;
     accountState.importScanning = true;
     accountState.importActivePath = targetPath;
@@ -790,7 +1013,7 @@ module.exports = function createHostSettings({
   }
 
   async function browseLocalImportFile() {
-    if (disposed || typeof accounts !== 'function' || accountState.busy || accountState.pickingFile) return;
+    if (disposed || !isAccountSwitcherEnabled() || typeof accounts !== 'function' || accountState.busy || accountState.pickingFile) return;
     accountState.pickingFile = true;
     accountState.error = '';
     accountState.info = '';
@@ -816,6 +1039,7 @@ module.exports = function createHostSettings({
   }
 
   async function runLocalImport({ path = null, accountIds = null } = {}) {
+    if (!isAccountSwitcherEnabled()) return;
     await runAccountAction(
       {
         action: 'import-local',
@@ -850,7 +1074,7 @@ module.exports = function createHostSettings({
   }
 
   async function loadAccounts({ silent = false, skipInitialRender = false } = {}) {
-    if (disposed || typeof accounts !== 'function') return;
+    if (disposed || !isAccountSwitcherEnabled() || typeof accounts !== 'function') return;
     const epoch = ++accountEpoch;
     if (!silent) {
       accountState.loading = true;
@@ -875,7 +1099,7 @@ module.exports = function createHostSettings({
   }
 
   async function runAccountAction(payload, { switchingId = '', onDone = null } = {}) {
-    if (disposed || typeof accounts !== 'function' || accountState.busy) return;
+    if (disposed || !isAccountSwitcherEnabled() || typeof accounts !== 'function' || accountState.busy) return;
     accountState.busy = true;
     accountState.switchingId = switchingId;
     accountState.error = '';
@@ -913,12 +1137,7 @@ module.exports = function createHostSettings({
   function formatAddedDate(iso) {
     const ms = Date.parse(iso || '');
     if (!Number.isFinite(ms)) return '';
-    const d = new Date(ms);
-    if (language?.language === 'zh-CN' || language?.language === 'zh-TW') {
-      return t('accountsAddedDate', { date: `${d.getMonth() + 1}月${d.getDate()}日` });
-    }
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return t('accountsAddedDate', { date: `${months[d.getMonth()]} ${d.getDate()}` });
+    return t('accountsAddedDate', { date: new Intl.DateTimeFormat(language.locale, { month: 'short', day: 'numeric' }).format(ms) });
   }
 
   function formatRelativeAge(iso) {
@@ -926,16 +1145,9 @@ module.exports = function createHostSettings({
     if (!Number.isFinite(ms)) return '';
     const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
     if (diffSec < 60) return t('accountsQuotaJustNow');
-    const mins = Math.floor(diffSec / 60);
-    if (mins < 60) {
-      return language?.language === 'en' ? `${mins}m ago` : `${mins} 分钟前`.replace('分', language?.language === 'zh-TW' ? '分' : '分').replace('钟', language?.language === 'zh-TW' ? '鐘' : '钟');
-    }
-    const hrs = Math.floor(mins / 60);
-    if (hrs < 24) {
-      return language?.language === 'en' ? `${hrs}h ago` : (language?.language === 'zh-TW' ? `${hrs} 小時前` : `${hrs} 小时前`);
-    }
-    const days = Math.floor(hrs / 24);
-    return language?.language === 'en' ? `${days}d ago` : `${days} 天前`;
+    const mins = Math.floor(diffSec / 60), hrs = Math.floor(mins / 60);
+    const [value, unit] = mins < 60 ? [mins, 'minute'] : hrs < 24 ? [hrs, 'hour'] : [Math.floor(hrs / 24), 'day'];
+    return new Intl.RelativeTimeFormat(language.locale, { style: 'short' }).format(-value, unit);
   }
 
   function tierBadgeClass(planTag) {
@@ -1021,18 +1233,11 @@ module.exports = function createHostSettings({
             failed: Boolean(accountSwitcher.error && !switcherEnabled),
             onClick: () => {
               if (!switcherEnabled) return;
-              clearAccountPoll();
-              if (accountState.data?.activeLogin?.flowId && typeof accounts === 'function') {
-                void accounts({ action: 'login-cancel', flowId: accountState.data.activeLogin.flowId }).catch(() => {});
+              const activeFlowId = accountState.data?.activeLogin?.flowId || '';
+              resetAccountSwitcherUiState();
+              if (activeFlowId && typeof accounts === 'function') {
+                void accounts({ action: 'login-cancel', flowId: activeFlowId }).catch(() => {});
               }
-              accountState.loaded = false;
-              accountState.loading = false;
-              accountState.data = null;
-              accountState.error = '';
-              accountState.info = '';
-              accountState.showImportPanel = false;
-              accountState.showFallbackGuide = false;
-              accountState.confirmRemoveId = '';
               void accountSwitcher.choose(false);
             },
           },
@@ -1598,7 +1803,9 @@ module.exports = function createHostSettings({
 
   function renderPanel(force = false) {
     if (disposed || !panelRootEl) return;
-    const showTabs = canShowDashboard();
+    const panelBaseUrl = resolvePanelBaseUrl();
+    const currentPanelBaseKey = panelBaseKey(panelBaseUrl);
+    const showTabs = sidebarDashboard?.enabled !== false && Boolean(panelBaseUrl);
     const effectiveTab = showTabs ? (activeTab === 'settings' ? 'settings' : 'dashboard') : 'settings';
     if (effectiveTab === 'settings' && isAccountSwitcherEnabled() && typeof accounts === 'function' && !accountState.loaded && !accountState.loading) {
       void loadAccounts({ skipInitialRender: true });
@@ -1631,6 +1838,7 @@ module.exports = function createHostSettings({
     const sig = JSON.stringify([
       language?.language,
       version,
+      currentPanelBaseKey,
       showTabs,
       effectiveTab,
       order,
@@ -1652,6 +1860,7 @@ module.exports = function createHostSettings({
       stripMode?.mode,
       barPlacement?.placement,
       barVisualStyle?.style,
+      barGithub?.enabled,
       turnFooter?.enabled,
       sidebarDashboard?.enabled,
       quotaFetch?.enabled,
@@ -1666,6 +1875,7 @@ module.exports = function createHostSettings({
     ]);
     if (!force && sig === lastSig) return;
     lastSig = sig;
+    lastPanelBaseKey = currentPanelBaseKey;
     const wasSettingsVisible = Boolean(settingsScrollEl && !settingsScrollEl.hidden);
     const preserveScroll = wasSettingsVisible && effectiveTab === 'settings';
     const prevScrollTop = preserveScroll ? Number(settingsScrollEl.scrollTop) || 0 : 0;
@@ -1741,33 +1951,11 @@ module.exports = function createHostSettings({
         },
       ])
     );
-    addRow(
-      secCore,
-      t('dashboardLanguage'),
-      segGroup(t('dashboardLanguage'), [
-        {
-          label: 'EN',
-          attrs: { 'data-language-choice': 'en' },
-          active: language?.language === 'en',
-          failed: Boolean(preferences?.error),
-          onClick: () => void preferences?.choose?.('en'),
-        },
-        {
-          label: '简',
-          attrs: { 'data-language-choice': 'zh-CN' },
-          active: language?.language === 'zh-CN',
-          failed: Boolean(preferences?.error),
-          onClick: () => void preferences?.choose?.('zh-CN'),
-        },
-        {
-          label: '繁',
-          attrs: { 'data-language-choice': 'zh-TW' },
-          active: language?.language === 'zh-TW',
-          failed: Boolean(preferences?.error),
-          onClick: () => void preferences?.choose?.('zh-TW'),
-        },
-      ])
-    );
+    const languageButton = el('button');
+    languageButton.type = 'button';
+    languageButton.id = 'host-settings-language-picker';
+    languageButton.setAttribute('data-language-picker', 'true');
+    addRow(secCore, t('dashboardLanguage'), languageButton);
     if (resolvePanelBaseUrl()) {
       addRow(
         secCore,
@@ -2078,6 +2266,26 @@ module.exports = function createHostSettings({
     );
     addRow(
       secBar,
+      t('barGithub'),
+      segGroup(t('barGithub'), [
+        {
+          label: t('barGithubOff'),
+          attrs: { 'data-bar-github-choice': 'false' },
+          active: barGithub?.enabled === false,
+          failed: Boolean(barGithub?.error && barGithub?.enabled === false),
+          onClick: () => void barGithub?.choose?.(false),
+        },
+        {
+          label: t('barGithubOn'),
+          attrs: { 'data-bar-github-choice': 'true' },
+          active: barGithub?.enabled !== false,
+          failed: Boolean(barGithub?.error && barGithub?.enabled !== false),
+          onClick: () => void barGithub?.choose?.(true),
+        },
+      ])
+    );
+    addRow(
+      secBar,
       t('turnFooter'),
       segGroup(t('turnFooter'), [
         {
@@ -2366,12 +2574,19 @@ module.exports = function createHostSettings({
       : (activeInputEl?.getAttribute?.('data-account-import-path') === 'true' ? 'data-account-import-path' : '');
     const selStart = focusedAccountInputAttr && typeof activeInputEl?.selectionStart === 'number' ? activeInputEl.selectionStart : null;
     const selEnd = focusedAccountInputAttr && typeof activeInputEl?.selectionEnd === 'number' ? activeInputEl.selectionEnd : null;
+    const restoreLanguageFocus = activeInputEl?.id === 'host-settings-language-picker' || languagePicker?.isOpen();
+    languagePicker?.dispose();
     if (typeof panelRootEl.replaceChildren === 'function') {
       panelRootEl.replaceChildren(...sections);
     } else {
       while (panelRootEl.firstChild) panelRootEl.removeChild(panelRootEl.firstChild);
       for (const child of sections) panelRootEl.appendChild(child);
     }
+    languagePicker = language.mountLanguagePicker({ button: languageButton, parent: panelShadow || panelHost, choose: next => preferences.choose(next), getBounds: () => panelHost.getBoundingClientRect() });
+    languageButton.setAttribute('aria-label', t('dashboardLanguage'));
+    languageButton.title = preferences?.error ? t('languageSaveFailed') : t('dashboardLanguage');
+    if (preferences?.error) languageButton.setAttribute('data-save-failed', 'true');
+    if (restoreLanguageFocus && active && effectiveTab === 'settings') languageButton.focus({ preventScroll: true });
     if (focusedAccountInputAttr) {
       const nextInput = panelRootEl.querySelector?.(`[${focusedAccountInputAttr}="true"]`);
       if (nextInput && !nextInput.disabled) {
@@ -2388,9 +2603,12 @@ module.exports = function createHostSettings({
   }
 
   function deactivate() {
+    languagePicker?.close(false);
     clearAccountPoll();
     active = false;
     activeLocationPath = '';
+    pendingInspectCid = '';
+    pendingInspectMsg = null;
     if (mountedSidebar) {
       if (mountedSidebar.dataset) delete mountedSidebar.dataset.agPulseNavActive;
       mountedSidebar.removeAttribute('data-ag-pulse-nav-active');
@@ -2442,6 +2660,8 @@ module.exports = function createHostSettings({
     windowPopstateHandler = null;
     windowKeydownHandler = null;
     deactivate();
+    languagePicker?.dispose();
+    languagePicker = null;
     if (panelThemeController) {
       panelThemeController.dispose?.();
       panelThemeController = null;
@@ -2457,6 +2677,10 @@ module.exports = function createHostSettings({
     dashWrapEl = null;
     dashFrameEl = null;
     dashFrameSrc = '';
+    dashFrameBaseKey = '';
+    dashFrameLoaded = false;
+    pendingInspectCid = '';
+    pendingInspectMsg = null;
     settingsScrollEl = null;
     panelRootEl = null;
     mountedSidebar = null;
@@ -2464,6 +2688,7 @@ module.exports = function createHostSettings({
     mountedCustomizations = null;
     mountedContentPane = null;
     lastSig = '';
+    lastPanelBaseKey = '';
   }
 
   function isExternalNavEntry(node) {
@@ -2509,6 +2734,10 @@ module.exports = function createHostSettings({
       if (preserveScroll && settingsScrollEl && !settingsScrollEl.hidden && prevScrollTop > 0) {
         settingsScrollEl.scrollTop = prevScrollTop;
       }
+      return;
+    }
+    if (panelBaseKey(resolvePanelBaseUrl()) !== lastPanelBaseKey) {
+      renderPanel();
     }
   }
 
@@ -2537,6 +2766,7 @@ module.exports = function createHostSettings({
       mountedCustomizations = nextCustomizations;
       insertNavBtn(mountedNavContainer, nextCustomizations);
       syncActiveContentPane(mountedSidebar);
+      pushHostPreferencesToPanels();
       return;
     }
     const { customizations, anchor, navContainer } = findNavContainer();
@@ -2553,6 +2783,7 @@ module.exports = function createHostSettings({
       mountedCustomizations = customizations || null;
       insertNavBtn(navContainer, anchor || customizations);
       syncActiveContentPane(sidebar);
+      pushHostPreferencesToPanels();
       return;
     }
     if (mountedSidebar && (mountedSidebar !== sidebar || mountedNavContainer !== navContainer)) {
@@ -2580,7 +2811,13 @@ module.exports = function createHostSettings({
     }
     navBtn.addEventListener('click', event => {
       event?.stopPropagation?.();
+      pendingInspectCid = '';
+      const hostCid = currentHostConversationId();
+      if (dashFrameSrc) {
+        pendingInspectMsg = { conversationId: null, hostConversationId: hostCid, title: '', focusCard: null };
+      }
       activate();
+      flushPendingInspectMessage();
     });
 
     insertNavBtn(navContainer, anchor || customizations);
@@ -2625,6 +2862,43 @@ module.exports = function createHostSettings({
       win.addEventListener('popstate', windowPopstateHandler);
       win.addEventListener('keydown', windowKeydownHandler);
     }
+    pushHostPreferencesToPanels();
+  }
+
+  const panelBridgeMessageHandler = event => {
+    if (disposed || !isTrustedPanelWindow(event?.source)) return;
+    const payload = event?.data;
+    if (!payload || typeof payload !== 'object') return;
+    if (payload.type === 'ag-pulse-navigate-conversation') {
+      if (!dashFrameEl || event.source !== dashFrameEl.contentWindow) return;
+      const rawCid = typeof payload.conversationId === 'string' ? payload.conversationId.trim().toLowerCase() : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawCid)) return;
+      if (typeof onNavigateConversation === 'function') {
+        onNavigateConversation(rawCid);
+      }
+      return;
+    }
+    if (payload.type === 'ag-pulse-panel-ready') {
+      pushHostPreferencesToPanels({ targetWin: event.source, force: true });
+      return;
+    }
+    if (payload.type === 'ag-pulse-preferences-updated') {
+      const patch = extractBridgeablePreferences(payload.patch);
+      if (!Object.keys(patch).length) return;
+      activePreferenceSender = event.source;
+      try {
+        if (typeof onPanelPreferences === 'function') {
+          onPanelPreferences(patch);
+        }
+      } finally {
+        activePreferenceSender = null;
+      }
+      pushHostPreferencesToPanels({ excludeWin: event.source });
+    }
+  };
+
+  if (typeof win?.addEventListener === 'function') {
+    win.addEventListener('message', panelBridgeMessageHandler);
   }
 
   const scheduleScan = () => {
@@ -2643,32 +2917,50 @@ module.exports = function createHostSettings({
   const rootTarget = doc?.documentElement || doc?.body;
   if (typeof MO === 'function' && rootTarget) {
     observer = new MO(() => scheduleScan());
-    observer.observe(rootTarget, { childList: true, subtree: true });
+    observer.observe(rootTarget, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
   }
   scan();
 
   return {
-    openDashboardForConversation(cid) {
+    isActive() {
+      return active;
+    },
+    deactivate() {
+      deactivate();
+    },
+    openDashboardForConversation(cid, options = {}) {
       if (disposed || !cid || !canShowDashboard()) return false;
-      pendingInspectCid = String(cid).trim().toLowerCase();
+      const normalized = String(cid).trim().toLowerCase();
+      pendingInspectCid = normalized;
+      pendingInspectMsg = {
+        conversationId: normalized,
+        hostConversationId: currentHostConversationId(),
+        title: typeof options?.title === 'string' ? options.title : '',
+        focusCard: options?.focusCard === 'context' ? 'context' : 'cache',
+      };
       activeTab = 'dashboard';
       activate();
-      try {
-        dashFrameEl?.contentWindow?.postMessage?.({ type: 'ag-pulse-inspect-conversation', conversationId: pendingInspectCid }, '*');
-      } catch {}
+      flushPendingInspectMessage();
       return active;
     },
     sync() {
       if (disposed) return;
+      if (!isAccountSwitcherEnabled() && hasAccountSwitcherUiState()) {
+        resetAccountSwitcherUiState();
+      }
       const nextNavLabel = navLabelText();
       if (navLabelEl && navLabelEl.textContent !== nextNavLabel) navLabelEl.textContent = nextNavLabel;
       panelThemeController?.setThemeMode?.(themeModePref?.value || 'auto');
       panelThemeController?.setBarColors?.(barColorsPref?.colors || {});
       if (active) renderPanel();
+      pushHostPreferencesToPanels();
     },
     dispose() {
       if (disposed) return;
       disposed = true;
+      if (typeof win?.removeEventListener === 'function') {
+        win.removeEventListener('message', panelBridgeMessageHandler);
+      }
       clearAccountPoll();
       if (scanFrame !== null) {
         win?.cancelAnimationFrame?.(scanFrame);

@@ -28,19 +28,22 @@ const viewTabs = [...document.querySelectorAll('[data-panel-view]')];
 let snapshot = null, selectedGroup = null, group = null, autoGroupId = null, lastModelSig = null;
 let pending = false, timer = null, countdownTimer = null, pageHidden = false, serverOffset = 0, lastExpiredRefresh = 0;
 let panelView='session',selectedCard='speed',cardMotion=null;
-const _initialInspectParam = (() => {
-  try {
-    const raw = new URLSearchParams(window.location.search).get('inspect');
-    return raw && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw) ? raw.toLowerCase() : null;
-  } catch { return null; }
+const _parseGuid = raw => (typeof raw === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw.trim()) ? raw.trim().toLowerCase() : null);
+const _initialUrlParams = (() => {
+  try { return new URLSearchParams(window.location.search); }
+  catch { return null; }
 })();
-let inspectedConversationId=_initialInspectParam,lastContextDetailAt=0;
+const _initialInspectParam = _parseGuid(_initialUrlParams?.get('inspect'));
+const _initialConvParam = _parseGuid(_initialUrlParams?.get('conversationId'));
+const hostNavEnabled = Boolean(_initialUrlParams?.get('hostNav') === '1' && window.parent && window.parent !== window);
+let hostConversationId = _initialInspectParam ? null : _initialConvParam;
+let inspectedConversationId = _initialInspectParam, inspectedConversationTitle = '', lastContextDetailAt = 0;
 let refreshEpoch=0,inFlightRefreshEpoch=-1,inFlightNeedDetail=false,inFlightUsageSync=false,queuedRefresh=false,queuedRefreshForce=false,queuedRefreshUsageSync=false;
 let insightsEpoch=0,queuedInsights=false,queuedInsightsForce=false;
 let auditEpoch=0,scopeRequestEpoch=0,didInitialUsageSync=false,didSyncUsageScope=false,usageGuideDismissed=false;
 const PANEL_COMPOSITION_VIEWS=['pie','bar','list','map'];
 const storedPanelCompositionView=localGet('ag-pulse-panel-composition-view');
-let compositionView=PANEL_COMPOSITION_VIEWS.includes(storedPanelCompositionView)?storedPanelCompositionView:'pie',trendMode='total',tokenBaseExpanded=false,stepsDrawerOpen=false,swarmRosterFilter='active',quotaBarMode=localGet('ag-pulse-quota-bar-mode')==='used'?'used':'remaining';
+let compositionView=PANEL_COMPOSITION_VIEWS.includes(storedPanelCompositionView)?storedPanelCompositionView:'pie',trendMode='total',tokenBaseExpanded=false,stepsDrawerOpen=false,swarmRosterFilter='active',quotaBarMode=localGet('ag-pulse-quota-bar-mode')==='used'?'used':'remaining',quotaResetMode=localGet('ag-pulse-quota-reset-mode')==='exact'?'exact':'countdown';
 let panelPieReadoutState={summary:null,byId:new Map(),memberToBucket:new Map(),bucketMembers:new Map()};
 const expandedDrilldownGroups=new Set(['Rules']);
 const expandedDrilldownMore=new Set();
@@ -56,6 +59,47 @@ if (!host) document.body.classList.add('standalone');
 const transportFetch=(url,init)=>(host?.fetch?host.fetch.bind(host):fetch)(url,init);
 let usageDashboard=null;
 let handoffPref=null,handoffSkillPref=null;
+let serverPreferencesState=null,pendingHostPreferences=null,hostBridgeWriteInFlight=0;
+const BRIDGE_PANEL_THEMES=['host','tokyo-night','catppuccin','nord','warm-paper','matcha'];
+const BRIDGE_WALLPAPER_PRESETS=['aurora','dawn','nebula','paper-grain'];
+const BRIDGE_BAR_COLOR_KEYS=['speed','token','quota','context','cacheHit','cacheHitHigh','cacheHitMid','cacheHitLow','cacheHitCold'];
+const extractBridgeablePreferences=(raw)=>{
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return {};
+  const out={};
+  if(language.isLanguage(raw.language))out.language=raw.language;
+  if(['minimal','bolt'].includes(raw.speedStyle))out.speedStyle=raw.speedStyle;
+  if(['both','auto','compact','weekly'].includes(raw.quotaDisplay))out.quotaDisplay=raw.quotaDisplay;
+  if(typeof raw.hostUiLocalization==='boolean')out.hostUiLocalization=raw.hostUiLocalization;
+  if(['auto','light','dark'].includes(raw.themeMode))out.themeMode=raw.themeMode;
+  if(BRIDGE_PANEL_THEMES.includes(raw.panelTheme))out.panelTheme=raw.panelTheme;
+  if(raw.panelWallpaper&&typeof raw.panelWallpaper==='object'&&!Array.isArray(raw.panelWallpaper)){
+    const wp=raw.panelWallpaper;
+    if(wp.type==='none'||(wp.type==='preset'&&BRIDGE_WALLPAPER_PRESETS.includes(wp.id))){
+      out.panelWallpaper={
+        type:wp.type,
+        ...(wp.type==='preset'?{id:wp.id}:{}),
+        ...(typeof wp.scrim==='number'&&Number.isFinite(wp.scrim)?{scrim:wp.scrim}:{}),
+        ...(typeof wp.blur==='number'&&Number.isFinite(wp.blur)?{blur:wp.blur}:{}),
+        ...(typeof wp.cardOpacity==='number'&&Number.isFinite(wp.cardOpacity)?{cardOpacity:wp.cardOpacity}:{}),
+        rev:Number.isSafeInteger(wp.rev)&&wp.rev>=0?wp.rev:0,
+      };
+    }
+  }
+  if(raw.barColors&&typeof raw.barColors==='object'&&!Array.isArray(raw.barColors)){
+    const colors={};
+    for(const k of BRIDGE_BAR_COLOR_KEYS){
+      const val=raw.barColors[k];
+      if(typeof val==='string'&&/^#[0-9a-fA-F]{6}$/.test(val.trim()))colors[k]=val.trim().toLowerCase();
+    }
+    out.barColors=colors;
+  }
+  if(['local','account'].includes(raw.usageScope))out.usageScope=raw.usageScope;
+  if(typeof raw.handoff==='boolean')out.handoff=raw.handoff;
+  if(typeof raw.handoffSkill==='boolean')out.handoffSkill=raw.handoffSkill;
+  if(raw.languageGuideDismissed===true)out.languageGuideDismissed=true;
+  if(raw.usageGuideDismissed===true)out.usageGuideDismissed=true;
+  return out;
+};
 const syncUsageGuide=value=>{
   if(value?.usageGuideDismissed===true){
     usageGuideDismissed=true;
@@ -66,11 +110,20 @@ const syncUsageGuide=value=>{
     handoffSkillPref?.sync(value);
   }
 };
-const preferenceRequest=async(input)=>{
+let flushPendingHostPreferences=()=>{};
+const preferenceRequest=async(input,options={})=>{
+  const fromHostBridge=options?.fromHostBridge===true;
   const response=await transportFetch('/api/preferences',input?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)}:{cache:'no-store'});
   if(!response.ok)throw new Error('Preferences unavailable');
   const saved=await response.json();
+  if(saved&&typeof saved==='object'&&!saved.error){
+    serverPreferencesState=saved;
+  }
   syncUsageGuide(saved);
+  if(input&&!fromHostBridge&&window.parent&&window.parent!==window){
+    try{window.parent.postMessage({type:'ag-pulse-preferences-updated',patch:input,preferences:saved},'*');}catch{}
+  }
+  if(!input)flushPendingHostPreferences();
   return saved;
 };
 const connectPreferences=()=>language.connectPreferences({read:()=>preferenceRequest(),write:preferenceRequest,
@@ -102,6 +155,48 @@ handoffPref=language.connectHandoff({initial:storedHandoffPref==='false'?false:s
 const storedHandoffSkillPref=localGet('ag-pulse-handoff-skill');
 handoffSkillPref=language.connectHandoffSkill({initial:storedHandoffSkillPref==='false'?false:storedHandoffSkillPref==='true'?true:null,cache:value=>localSet('ag-pulse-handoff-skill',value?'true':'false'),write:preferenceRequest,
   changed:()=>{syncHandoffVisibility();}});
+const applyFullPreferencesSnapshot=snap=>{
+  if(!snap||typeof snap!=='object'||snap.error)return;
+  serverPreferencesState=snap;
+  didSyncUsageScope=true;
+  syncUsageGuide(snap);
+  preferences.sync(snap);
+  speedStyle.sync(snap);
+  hostUiLocalization.sync(snap);
+  barColorsPref.sync(snap);
+  themeModePref.sync(snap);
+  panelThemePref.sync(snap);
+  panelWallpaperPref.sync(snap);
+  usageScope.sync(snap);
+};
+const syncHostPreferencesIntoPanel=rawPrefs=>{
+  const incoming=extractBridgeablePreferences(rawPrefs);
+  if(!Object.keys(incoming).length)return;
+  if(!serverPreferencesState){
+    pendingHostPreferences=incoming;
+    return;
+  }
+  const diff={};
+  for(const [key,val]of Object.entries(incoming)){
+    const cur=key==='hostUiLocalization'?Boolean(serverPreferencesState.hostUiLocalization):(serverPreferencesState[key]??null);
+    if(JSON.stringify(cur)!==JSON.stringify(val))diff[key]=val;
+  }
+  if(!Object.keys(diff).length)return;
+  const optimistic={...serverPreferencesState,...diff,revision:Math.max(Date.now(),(serverPreferencesState.revision||0)+1)};
+  applyFullPreferencesSnapshot(optimistic);
+  hostBridgeWriteInFlight++;
+  void preferenceRequest(diff,{fromHostBridge:true}).then(saved=>{
+    applyFullPreferencesSnapshot(saved);
+  }).catch(()=>{}).finally(()=>{
+    hostBridgeWriteInFlight=Math.max(0,hostBridgeWriteInFlight-1);
+  });
+};
+flushPendingHostPreferences=()=>{
+  if(!pendingHostPreferences||!serverPreferencesState)return;
+  const queued=pendingHostPreferences;
+  pendingHostPreferences=null;
+  syncHostPreferencesIntoPanel(queued);
+};
 const usageFactory=typeof createUsageDashboard==='function'?createUsageDashboard:window.__agPulseUsageFactory;
 const usagePanelRoot=$('usage-panel-view');
 if(usageFactory&&usagePanelRoot){
@@ -148,17 +243,105 @@ function applySpeedStyle(){
   $('speed-hero-icon')?.setAttribute('href',speedStyle.style==='bolt'?'#bolt':'#pulse');
   $('speed-tab-icon')?.setAttribute('href',speedStyle.style==='bolt'?'#bolt':'#gauge');
 }
-function activeConversationId(){
-  return inspectedConversationId||host?.conversationId||null;
+async function copyTextToClipboard(str) {
+  if (!str) return false;
+  let copied = false;
+  try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(str); copied = true; } } catch {}
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.append(ta);
+      ta.select();
+      copied = document.execCommand('copy');
+      ta.remove();
+    } catch {}
+  }
+  return copied;
 }
-function setInspectedConversation(id){
+function activeConversationId(){
+  return inspectedConversationId||host?.conversationId||hostConversationId||null;
+}
+function setInspectedConversation(id, title = ''){
   inspectedConversationId=id||null;
+  inspectedConversationTitle=id&&typeof title==='string'?title.trim():'';
   swarmRosterFilter='active';
   expandedDrilldownMore.clear();
   auditOpen=false;auditData=null;auditConvId=null;auditError=null;highlightedStepIndex=null;
   renderAuditSection();
   lastContextDetailAt=0;
   refreshEpoch+=1;auditEpoch+=1;
+  renderSessionContextBar();
+}
+function resolveConversationTitle(cid) {
+  if (!cid) return '';
+  const lower = String(cid).toLowerCase();
+  if (inspectedConversationId && inspectedConversationId === lower && inspectedConversationTitle) return inspectedConversationTitle;
+  const snapCid = String(snapshot?.speed?.conversationId || '').toLowerCase();
+  if (snapshot?.conversationTitle && (!snapCid || snapCid === lower)) return snapshot.conversationTitle;
+  const fromLive = Array.isArray(snapshot?.runningSessions)
+    ? snapshot.runningSessions.find(item => String(item?.id || '').toLowerCase() === lower)?.title
+    : '';
+  if (fromLive) return fromLive;
+  const fromConv = Array.isArray(snapshot?.conversations)
+    ? snapshot.conversations.find(item => String(item?.id || '').toLowerCase() === lower)?.title
+    : '';
+  if (fromConv) return fromConv;
+  const fromInsights = Array.isArray(insightsData?.sessions)
+    ? insightsData.sessions.find(item => String(item?.id || '').toLowerCase() === lower)?.title
+    : '';
+  return fromInsights || '';
+}
+function renderSessionContextBar() {
+  const tab = $('view-session-tab');
+  const inspecting = Boolean(inspectedConversationId);
+  if (tab) {
+    const label = t(inspecting ? 'panelViewInspectedSession' : 'panelViewSession');
+    if (tab.textContent !== label) tab.textContent = label;
+  }
+  hidden('session-usage-overview', !(panelView === 'session' && Boolean(snapshot?.usage) && !inspecting));
+  const bar = $('session-context-bar');
+  if (!bar) return;
+  const cid = String(activeConversationId() || snapshot?.speed?.conversationId || '').toLowerCase();
+  const visible = panelView === 'session' && Boolean(cid);
+  bar.hidden = !visible;
+  if (!visible) return;
+  bar.classList.toggle('is-inspected', inspecting);
+  text('session-context-badge', t(inspecting ? 'panelInspectingBadge' : 'panelActiveSessionBadge'));
+  const titleText = resolveConversationTitle(cid);
+  const titleEl = $('session-context-title');
+  if (titleEl) {
+    titleEl.hidden = !titleText;
+    if (titleText) {
+      if (titleEl.textContent !== titleText) titleEl.textContent = titleText;
+      titleEl.title = titleText;
+    }
+  }
+  const cidBtn = $('session-context-cid');
+  if (cidBtn) {
+    const cidLabel = t('liveSessionsIdLabel', { id: cid.slice(0, 8) });
+    cidBtn.hidden = false;
+    cidBtn.dataset.cid = cid;
+    if (cidBtn.dataset.copied !== 'true' && cidBtn.textContent !== cidLabel) cidBtn.textContent = cidLabel;
+    cidBtn.title = `Conversation ID: ${cid} · ${t('liveSessionsCopyIdTip')}`;
+  }
+  const actions = $('session-context-actions');
+  const jumpBtn = $('session-context-jump');
+  const resetBtn = $('session-context-reset');
+  const showJump = inspecting && hostNavEnabled;
+  const showReset = inspecting;
+  if (jumpBtn) {
+    jumpBtn.hidden = !showJump;
+    if (showJump) jumpBtn.textContent = `${t('panelJumpToChat')} ↗`;
+  }
+  if (resetBtn) {
+    resetBtn.hidden = !showReset;
+    if (showReset) resetBtn.textContent = t('panelBackToActive');
+  }
+  if (actions) actions.hidden = !(showJump || showReset);
 }
 
 function showPanelView(nextView,{fromUsageUi=false}={}){
@@ -183,9 +366,10 @@ function showPanelView(nextView,{fromUsageUi=false}={}){
     if(document.scrollingElement)document.scrollingElement.scrollTop=0;
     else window.scrollTo?.(0,0);
   }
-  hidden('session-usage-overview',!(isSession&&Boolean(snapshot?.usage)));
+  hidden('session-usage-overview',!(isSession&&Boolean(snapshot?.usage)&&!inspectedConversationId));
   hidden('session-status-strip',!isSession);
   hidden('session-card-stage',!isSession);
+  renderSessionContextBar();
   hidden('sessions-view',!isSessions);
   hidden('requests-view',!isRequests);
   const wasUsage=prevView==='models';
@@ -283,6 +467,7 @@ function localize(){
   usageDashboard?.renderIfVisible?.();
   syncHandoffVisibility();
   renderAppearancePopover();
+  renderSessionContextBar();
 }
 
 const PANEL_PRESET_META=[
@@ -542,8 +727,15 @@ function groupLabel(value) {
   return language.quotaGroupLabel(value);
 }
 
+// Exact mode shows the reset moment itself; an elapsed or unknown reset keeps the countdown text.
+function resetDisplay(resetAt, now) {
+  const end = Date.parse(resetAt);
+  return quotaResetMode === 'exact' && Number.isFinite(end) && end > now ? language.resetDate(resetAt) : language.countdown(resetAt, now);
+}
+
 function compactResetCountdown(resetAt, now) {
   if (!resetAt) return '';
+  if (quotaResetMode === 'exact') { const exact = resetDisplay(resetAt, now); return exact === '—' ? '' : exact; }
   const raw = language.countdown(resetAt, now);
   if (!raw || raw === '—') return '';
   return /^\d/.test(raw) ? raw.replace(/\s+/g, '') : raw;
@@ -594,6 +786,12 @@ function renderQuota(window, prefix, now = Date.now() + serverOffset) {
   const fill = $(`${prefix}-fill`), track = $(`${prefix}-track`);
   fill.style.width = typeof ratio === 'number' ? `${ratio * 100}%` : '0%';
   fill.style.background = barBg;
+  const cycleLeft = bucket?.disabled || !bucket?.available ? null : language.quotaCycleRemaining(bucket, window, now), paceEl = $(`${prefix}-pace`);
+  if (paceEl) {
+    paceEl.hidden = cycleLeft === null;
+    if (cycleLeft !== null) { paceEl.style.left = `${(quotaBarMode === 'used' ? 1 - cycleLeft : cycleLeft) * 100}%`; track.title = t('paceMarkerTitle', { pct: percent(1 - cycleLeft) }); }
+    else track.removeAttribute('title');
+  }
   const forecastRow = $(`${prefix}-forecast`), forecastMain = $(`${prefix}-forecast-text`), usageHint = $(`${prefix}-usage`);
   const showForecast = Boolean(forecastEnabled && forecast && typeof forecast.timeRemaining === 'number');
   const resetTs = bucket?.available && !bucket?.disabled ? (bucket?.resetAt || bucket?.resetTime || null) : null;
@@ -709,11 +907,10 @@ function formatRelativeAge(iso, now = Date.now()) {
   const ms = typeof iso === 'string' ? Date.parse(iso) : NaN;
   if (!Number.isFinite(ms)) return '—';
   const diffMin = Math.max(0, Math.floor((now - ms) / 60000));
-  if (diffMin < 1) return '<1m';
-  if (diffMin < 60) return `${diffMin}m`;
-  const hrs = Math.floor(diffMin / 60);
-  if (hrs < 48) return `${hrs}h`;
-  return `${Math.floor(hrs / 24)}d`;
+  const unit = diffMin < 60 ? 'minute' : diffMin < 2880 ? 'hour' : 'day';
+  const value = diffMin < 60 ? Math.max(1, diffMin) : Math.floor(diffMin / (unit === 'hour' ? 60 : 1440));
+  const age = new Intl.NumberFormat(language.locale, { style: 'unit', unit, unitDisplay: 'narrow' }).format(value);
+  return diffMin < 1 ? `<${age}` : age;
 }
 
 function renderAccountQuotas(account, accountQuotas, now) {
@@ -2515,11 +2712,37 @@ function renderPanelLiveSessions() {
     item.setAttribute('role', 'button');
     item.tabIndex = 0;
     if (isCur) { item.dataset.current = 'true'; item.setAttribute('aria-current', 'true'); }
+    if (hostNavEnabled) item.title = t('liveSessionsJumpTip');
+    const sidLower = String(s.id || '').toLowerCase();
     const top = document.createElement('div'); top.className = 'panel-live-top';
     const dot = document.createElement('span'); dot.className = s.waitingBlocker ? 'panel-live-dot is-blocker' : 'panel-live-dot'; dot.setAttribute('aria-hidden', 'true');
     const name = Object.assign(document.createElement('span'), { className: 'panel-live-name', textContent: s.title });
     top.append(dot, name);
     if (isCur) top.append(Object.assign(document.createElement('span'), { className: 'panel-here-tag', textContent: t('liveSessionsHere') }));
+    if (sidLower) {
+      const cidLabel = t('liveSessionsIdLabel', { id: sidLower.slice(0, 8) });
+      const cidChip = Object.assign(document.createElement('button'), {
+        type: 'button',
+        className: 'panel-cid-chip',
+        textContent: cidLabel,
+        title: `Conversation ID: ${s.id} · ${t('liveSessionsCopyIdTip')}`,
+      });
+      cidChip.dataset.liveCid = s.id;
+      cidChip.addEventListener('click', e => {
+        e.stopPropagation();
+        void copyTextToClipboard(s.id).then(copied => {
+          if (!copied || !cidChip.isConnected) return;
+          cidChip.textContent = t('liveSessionsIdCopied');
+          setTimeout(() => { if (cidChip.isConnected) cidChip.textContent = cidLabel; }, 1400);
+        });
+      });
+      top.append(cidChip);
+    }
+    if (hostNavEnabled) {
+      const jumpHint = Object.assign(document.createElement('span'), { className: 'panel-live-jump-hint', textContent: `${t('liveSessionsJump')} ↗` });
+      jumpHint.setAttribute('aria-hidden', 'true');
+      top.append(jumpHint);
+    }
     const durText = formatPanelLiveDuration(s.durationSec);
     if (durText) top.append(Object.assign(document.createElement('span'), { className: 'panel-live-dur', textContent: durText }));
     item.append(top);
@@ -2546,19 +2769,23 @@ function renderPanelLiveSessions() {
     const parts = [];
     if (typeof s.tps === 'number') parts.push(`${s.tps} t/s`);
     if (typeof s.contextPercent === 'number') parts.push(`${s.contextPercent}%`);
-    metrics.append(document.createTextNode(parts.join(' · ') || (s.stepCount ? `${s.stepCount} steps` : '')));
+    const metricText = parts.join(' · ');
+    if (metricText) metrics.append(document.createTextNode(metricText));
     if (typeof s.contextPercent === 'number') {
       const mc = document.createElement('span'); mc.className = 'panel-live-ctx';
       const mf = document.createElement('i'); mf.style.width = `${Math.max(4, Math.min(100, s.contextPercent))}%`;
       mc.append(mf); metrics.append(mc);
     }
-    const detBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'panel-live-detail-btn', textContent: `${t('liveSessionsDetail')} ›` });
-    const openDetail = () => { setInspectedConversation(s.id); showCard('context'); showPanelView('session'); };
+    const detBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'panel-live-detail-btn', textContent: `${t('liveSessionsDetail')} ›`, title: t('liveSessionsDetailTip') });
+    const openDetail = () => { setInspectedConversation(s.id, s.title); showCard('cache'); showPanelView('session'); };
+    const cardAction = hostNavEnabled
+      ? () => { try { window.parent.postMessage({ type: 'ag-pulse-navigate-conversation', conversationId: s.id }, '*'); } catch {} }
+      : openDetail;
     detBtn.addEventListener('click', e => { e.stopPropagation(); openDetail(); });
     foot.append(metrics, detBtn);
     item.append(foot);
-    item.addEventListener('click', openDetail);
-    item.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(); } });
+    item.addEventListener('click', cardAction);
+    item.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cardAction(); } });
     return item;
   }));
 }
@@ -2601,13 +2828,25 @@ function renderSessionsList() {
         const badge = Object.assign(document.createElement('span'), { className: 'audit-badge', textContent: `${compact(s.totalTokens)} · ${costTag}` });
         top.append(titleWrap, badge);
         const meta = document.createElement('div'); meta.className = 'session-row-meta';
+        const leftMeta = document.createElement('span');
+        leftMeta.style.cssText = 'display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;';
+        if (s.id) {
+          leftMeta.append(Object.assign(document.createElement('span'), {
+            className: 'session-row-cid',
+            textContent: t('liveSessionsIdLabel', { id: String(s.id).slice(0, 8) }),
+            title: `Conversation ID: ${s.id}`,
+          }));
+        }
+        leftMeta.append(Object.assign(document.createElement('span'), {
+          textContent: [s.project, s.model, s.archived ? t('insightsArchived') : s.status].filter(Boolean).join(' · '),
+        }));
         meta.append(
-          Object.assign(document.createElement('span'), { textContent: [s.project, s.model, s.archived ? t('insightsArchived') : s.status].filter(Boolean).join(' · ') }),
+          leftMeta,
           Object.assign(document.createElement('span'), { textContent: `${s.rounds}T · ${percent(s.cacheHitRate)}` }),
         );
         btn.append(top, meta);
         btn.addEventListener('click', () => {
-          setInspectedConversation(s.id);
+          setInspectedConversation(s.id, s.title);
           showCard('context');
           showPanelView('session');
         });
@@ -2667,7 +2906,7 @@ function renderUsageSummary(usage){
   const box=$('session-usage-overview');
   if(!box)return;
   const hasUsage=Boolean(usage);
-  hidden('session-usage-overview',!(panelView==='session'&&hasUsage));
+  hidden('session-usage-overview',!(panelView==='session'&&hasUsage&&!inspectedConversationId));
   if(!hasUsage)return;
   const scopeTag=usage.scope==='local'?t('usageScopeLocal'):t('usageScopeAccount');
   text('session-usage-scope-label',`${t('usageOverviewTitle')} · ${scopeTag}`);
@@ -2691,6 +2930,7 @@ function render() {
   const groups = language.entitledQuotaGroups(snapshot.groups), speed = snapshot.speed, composerModel = snapshot.composerModel || null;
   renderAccountCredits(snapshot.accountCredits || null);
   hidden('strip-session-reset', !inspectedConversationId);
+  renderSessionContextBar();
   if (panelView === 'sessions') renderPanelLiveSessions();
   const modelSig = `${composerModel || ''}\n${speed?.model || ''}`;
   if (lastModelSig === null) lastModelSig = modelSig;
@@ -2845,8 +3085,8 @@ function render() {
   text('speed-times', speed ? `${language.elapsed(speed.modelSeconds)} / ${language.elapsed(speed.toolSeconds)}` : '—');
   if ($('speed-times')?.parentElement) $('speed-times').parentElement.title = speed ? `${t('modelTime')}: ${language.elapsed(speed.modelSeconds)} · ${t('toolTime')}: ${language.elapsed(speed.toolSeconds)}` : '';
   const ttftP50 = speed?.ttftMedianSeconds ?? speed?.ttftSeconds, ttftLast = speed?.latestTtftSeconds;
-  const ttftUnit = language.language === 'en' ? 's' : ' 秒';
-  const ttftLastText = isFiniteRate(ttftLast) ? (ttftLast < 60 ? `${ttftLast >= 10 ? ttftLast.toFixed(1) : ttftLast.toFixed(2)}${ttftUnit}` : language.elapsed(ttftLast)) : '';
+  const ttftDigits = ttftLast >= 10 ? 1 : 2;
+  const ttftLastText = isFiniteRate(ttftLast) ? (ttftLast < 60 ? new Intl.NumberFormat(language.locale, { style: 'unit', unit: 'second', unitDisplay: 'narrow', minimumFractionDigits: ttftDigits, maximumFractionDigits: ttftDigits }).format(ttftLast) : language.elapsed(ttftLast)) : '';
   $('ttft').textContent = language.elapsed(ttftP50);
   text('ttft-latest', ttftLastText ? ` / ${ttftLastText}` : '');
   setTip($('ttft-cell'), t('ttftBasis', { p50: language.elapsed(ttftP50), latest: language.elapsed(ttftLast) }));
@@ -3264,7 +3504,7 @@ function render() {
   renderUsageSummary(snapshot.usage||null);
   usageDashboard?.update(snapshot.usage||null);
   $('connection-dot').title = t(snapshot.connection === 'live'?'live':snapshot.connection === 'stale'?'stale':'offline');
-  const timestamp = snapshot.quotaUpdatedAt ? new Date(snapshot.quotaUpdatedAt).toLocaleTimeString(language.language,{hour12:false}) : null;
+  const timestamp = snapshot.quotaUpdatedAt ? new Date(snapshot.quotaUpdatedAt).toLocaleTimeString(language.locale,{hour12:false}) : null;
   $('health-note').textContent = (collectionProcessing?t('collectionProcessingReason'):collectionLimited?t(snapshot.collection?.reason?'collectionBackgroundFailed':'collectionReason'):language.errorMessage(snapshot.error||snapshot.sessionError)) || (timestamp ? t('health',{time:timestamp}) : t('firstUpdate'));
   $('health-note').classList.toggle('warning', snapshot.connection !== 'live' || !!snapshot.sessionError || collectionLimited);
   renderIntegrationNote();
@@ -3366,7 +3606,7 @@ function updateCountdowns() {
   const now = Date.now() + serverOffset;
   for (const [window,prefix] of [['5h','five'],['weekly','week']]) {
     const bucket = group?.windows?.[window];
-    $(`${prefix}-countdown`).textContent = language.countdown(bucket?.resetAt,now);
+    $(`${prefix}-countdown`).textContent = resetDisplay(bucket?.resetAt,now);
     if (bucket?.resetAt && Date.parse(bucket.resetAt) <= now && snapshot?.connection === 'live' && now - lastExpiredRefresh > 30000) {
       lastExpiredRefresh = now; setTimeout(() => refresh(true),0);
     }
@@ -3429,7 +3669,7 @@ function refresh(force = false, {usageSync=false}={}) {
     const preservedUsage = reqScopeEpoch !== scopeRequestEpoch && snapshot?.usage ? snapshot.usage : value.usage;
     snapshot = preservedUsage === value.usage ? value : {...value, usage: preservedUsage};
     if(Object.hasOwn(value,'theme'))themeController.setHostTheme(value.theme);
-    if(value.preferences){didSyncUsageScope=true;syncUsageGuide(value.preferences);preferences.sync(value.preferences);speedStyle.sync(value.preferences);hostUiLocalization.sync(value.preferences);barColorsPref.sync(value.preferences);themeModePref.sync(value.preferences);panelThemePref.sync(value.preferences);panelWallpaperPref.sync(value.preferences);usageScope.sync(value.preferences);}
+    if(value.preferences&&!hostBridgeWriteInFlight&&!pendingHostPreferences){applyFullPreferencesSnapshot(value.preferences);}
     serverOffset = Date.parse(value.serverTime) - Date.now();
     if (!Number.isFinite(serverOffset)) serverOffset = 0;
     render();
@@ -3551,6 +3791,28 @@ $('strip-session-reset')?.addEventListener('click',()=>{
   void refresh(false);
   if(auditOpen)void loadAudit(false);
 });
+$('session-context-reset')?.addEventListener('click',()=>{
+  setInspectedConversation(null);
+  void refresh(false);
+  if(auditOpen)void loadAudit(false);
+});
+$('session-context-jump')?.addEventListener('click',()=>{
+  const cid=activeConversationId()||snapshot?.speed?.conversationId||null;
+  if(!cid||!hostNavEnabled)return;
+  try{window.parent.postMessage({type:'ag-pulse-navigate-conversation',conversationId:cid},'*');}catch{}
+});
+$('session-context-cid')?.addEventListener('click',()=>{
+  const btn=$('session-context-cid');
+  const cid=btn?.dataset?.cid||'';
+  if(!cid||!btn)return;
+  const cidLabel=t('liveSessionsIdLabel',{id:cid.slice(0,8)});
+  void copyTextToClipboard(cid).then(copied=>{
+    if(!copied||!btn.isConnected)return;
+    btn.dataset.copied='true';
+    btn.textContent=t('liveSessionsIdCopied');
+    setTimeout(()=>{if(btn.isConnected){delete btn.dataset.copied;btn.textContent=cidLabel;}},1400);
+  });
+});
 for (const kind of ['scope', 'model', 'role']) {
   const cfg = REQ_DD_CONFIG[kind];
   const trigger = $(cfg.triggerId), menu = $(cfg.menuId);
@@ -3635,12 +3897,26 @@ window.addEventListener('message', event => {
     setAppearancePopoverOpen(true);
     return;
   }
+  if (payload.type === 'ag-pulse-host-preferences') {
+    if (window.parent && window.parent !== window && event?.source === window.parent) {
+      syncHostPreferencesIntoPanel(payload.preferences);
+    }
+    return;
+  }
   if (payload.type !== 'ag-pulse-inspect-conversation') return;
-  const cid = typeof payload.conversationId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.conversationId) ? payload.conversationId.toLowerCase() : null;
+  const hostCid = _parseGuid(payload.hostConversationId);
+  if (hostCid) hostConversationId = hostCid;
+  if (payload.conversationId === null) {
+    setInspectedConversation(null);
+    void refresh(false);
+    return;
+  }
+  const cid = _parseGuid(payload.conversationId);
   if (!cid) return;
-  setInspectedConversation(cid);
-  showCard('context');
+  setInspectedConversation(cid, typeof payload.title === 'string' ? payload.title : '');
+  showCard(payload.focusCard === 'context' ? 'context' : 'cache');
   showPanelView('session');
+  void refresh(false);
 });
 $('panel-appearance-toggle')?.addEventListener('click',event=>{
   event.stopPropagation();
@@ -3673,6 +3949,15 @@ for(const button of document.querySelectorAll('[data-quota-bar-mode]')){
     if(snapshot)render();
   });
 }
+for(const button of document.querySelectorAll('[data-quota-reset-mode]')){
+  setAttr(button,'aria-pressed',String(button.dataset.quotaResetMode===quotaResetMode));
+  button.addEventListener('click',()=>{
+    quotaResetMode=button.dataset.quotaResetMode==='exact'?'exact':'countdown';
+    localSet('ag-pulse-quota-reset-mode',quotaResetMode);
+    for(const b of document.querySelectorAll('[data-quota-reset-mode]'))setAttr(b,'aria-pressed',String(b.dataset.quotaResetMode===quotaResetMode));
+    if(snapshot){render();updateCountdowns();}
+  });
+}
 $('host-i18n-toggle')?.addEventListener('click',()=>void hostUiLocalization.choose(!hostUiLocalization.enabled));
 window.addEventListener('pagehide',()=>{
   pageHidden=true;
@@ -3694,8 +3979,12 @@ startPanelLoops();
 applyPanelWallpaper();
 applySpeedStyle();
 localize();
-showCard('speed');
+showCard(_initialInspectParam ? 'cache' : 'speed');
+renderSessionContextBar();
 try{if(new URLSearchParams(location.search).get('openAppearance')==='1')setAppearancePopoverOpen(true);}catch{}
+if(window.parent&&window.parent!==window){
+  try{window.parent.postMessage({type:'ag-pulse-panel-ready'},'*');}catch{}
+}
 refresh();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initPanel,{once:true});

@@ -6,6 +6,9 @@ import { homedir } from 'node:os';
 import { platformPaths } from './platform.mjs';
 import { createHash } from 'node:crypto';
 import { sanitizeRemoteHost, buildRendererTrajectoryProbe } from './remote-ssh.mjs';
+import createI18n from './i18n.cjs';
+
+const { isLanguage } = createI18n();
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -222,8 +225,8 @@ const frameHref = frame => typeof frame?.url === 'string'
 
 export class RuntimeUi {
   constructor({ snapshot, source, profile = platformPaths().profile,
-    dataDir, preferences, overrideFiles = null, updater=null, sessionAudit=null, handoffModels=null, handoffSpawn=null, accounts=null, owner=null, owns=async()=>true, enabled = async () => true, discover = discoverTargets, diagnoseError = null, onTargets = null, onTargetInvalidated = null, targetOrigin = target => new URL(target.url).origin, sourceForTarget = () => source, connect = (url, options) => new CdpConnection(url, options), interval = 3000, onMissingDebugPort = null } = {}) {
-    this.snapshot = snapshot; this.source = source; this.profile = profile; this.dataDir = dataDir; this.enabled = enabled; this.sessionAudit = sessionAudit; this.handoffModels = handoffModels; this.handoffSpawn = handoffSpawn; this.accounts = accounts;
+    dataDir, preferences, onPreferencesSaved = null, overrideFiles = null, updater=null, sessionAudit=null, handoffModels=null, handoffSpawn=null, accounts=null, owner=null, owns=async()=>true, enabled = async () => true, discover = discoverTargets, diagnoseError = null, onTargets = null, onTargetInvalidated = null, targetOrigin = target => new URL(target.url).origin, sourceForTarget = () => source, connect = (url, options) => new CdpConnection(url, options), interval = 3000, onMissingDebugPort = null } = {}) {
+    this.snapshot = snapshot; this.source = source; this.profile = profile; this.dataDir = dataDir; this.enabled = enabled; this.sessionAudit = sessionAudit; this.handoffModels = handoffModels; this.handoffSpawn = handoffSpawn; this.accounts = accounts; this.onPreferencesSaved = onPreferencesSaved;
     this.discover = discover; this.diagnoseError = diagnoseError; this.onTargets = onTargets; this.onTargetInvalidated = onTargetInvalidated; this.connect = connect; this.interval = interval; this.sessions = new Map(); this.running = false;
     this.targetOrigin=targetOrigin;
     this.sourceForTarget=sourceForTarget;
@@ -351,9 +354,12 @@ export class RuntimeUi {
       }
       else if (input.type === 'preferences' && this.preferences) {
         const value=input.input;
-        if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!['language','languageGuideDismissed','usageGuideDismissed','speedStyle','quotaDisplay','usageScope','autoRelaunchDebug','hostUiLocalization','inlineCacheHit','cacheChipMode','barColors','themeMode','panelTheme','panelWallpaper','cacheHitTone','cacheHitTiers','barOrder','barHidden','contextChipMode','stripMode','barPlacement','barVisualStyle','turnFooter','sidebarDashboard','quotaFetch','liveSessions','quotaForecast','handoff','handoffSkill','accountSwitcher'].includes(key)))throw new Error('Invalid preferences request');
+        if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(key=>!['language','languageGuideDismissed','usageGuideDismissed','speedStyle','quotaDisplay','usageScope','autoRelaunchDebug','hostUiLocalization','inlineCacheHit','cacheChipMode','barColors','themeMode','panelTheme','panelWallpaper','cacheHitTone','cacheHitTiers','barOrder','barHidden','contextChipMode','stripMode','barPlacement','barVisualStyle','barGithub','turnFooter','sidebarDashboard','quotaFetch','liveSessions','quotaForecast','handoff','handoffSkill','accountSwitcher'].includes(key)))throw new Error('Invalid preferences request');
         result=Object.keys(value).length?await this.preferences.set(value):await this.preferences.get();
-        if(Object.keys(value).length&&result&&!result.error)void this.pushPreferences(result,{exclude:connection});
+        if(Object.keys(value).length&&result&&!result.error){
+          try{await this.onPreferencesSaved?.(result);}catch{}
+          void this.pushPreferences(result,{exclude:connection});
+        }
       }
       else if (input.type === 'host-i18n') {
         result = await this.enabled()
@@ -381,7 +387,7 @@ export class RuntimeUi {
         const cid = typeof payload.conversationId === 'string' && GUID.test(payload.conversationId) ? payload.conversationId : null;
         const goal = typeof payload.goal === 'string' ? payload.goal.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').trim().slice(0, 320) : '';
         const model = typeof payload.model === 'string' ? payload.model.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 120) : '';
-        const locale = ['en', 'zh-CN', 'zh-TW'].includes(payload.locale) ? payload.locale : 'en';
+        const locale = isLanguage(payload.locale) ? payload.locale : 'en';
         let ideHubPort;
         if (connection.ideWebview && connection.origin) {
           try { const hp = Number(new URL(connection.origin).port); if (Number.isInteger(hp) && hp >= 1 && hp <= 65535) ideHubPort = hp; } catch {}
@@ -412,9 +418,19 @@ export class RuntimeUi {
       }
       else if (input.type === 'accounts' && typeof this.accounts === 'function') {
         const payload = input.input && typeof input.input === 'object' && !Array.isArray(input.input) ? input.input : {};
-        result = await this.enabled()
-          ? await this.accounts(payload)
-          : { ok: false, code: 'PLUGIN_DISABLED', error: 'Plugin disabled' };
+        if (!await this.enabled()) {
+          result = { ok: false, code: 'PLUGIN_DISABLED', error: 'Plugin disabled' };
+        } else if (this.preferences && (await this.preferences.get().catch(() => ({})))?.accountSwitcher !== true) {
+          const action = typeof payload.action === 'string' ? payload.action : 'status';
+          const disabledStatus = { ok: true, enabled: false, supported: true, accounts: [], currentAccountId: null, restartRequired: false, switchIncomplete: false, uncollectedLogin: null, stashedLogin: null, activeLogin: null, lastLoginOutcome: null, activePick: null, lastPickOutcome: null };
+          result = action === 'status'
+            ? disabledStatus
+            : action === 'login-cancel'
+              ? { ok: true, cancelled: true, status: disabledStatus }
+              : { ok: false, code: 'ACCOUNT_SWITCHER_DISABLED', error: 'Local manual account switcher is turned off in Settings.' };
+        } else {
+          result = await this.accounts(payload);
+        }
       }
       else if (input.type === 'diagnostic' && ['boot', 'mounted', 'mount-error'].includes(input.input?.stage)) {
         if (input.input.stage === 'mounted' && input.input.editorFound && input.input.composerFound) connection.mounted = true;

@@ -7,9 +7,15 @@ test('all locales have matching translation keys and interpolation parameters',(
   const dictionaries=Function('return ('+create.toString().replace('let language=', 'return dictionary; let language=')+')')()();
   const keys=Object.keys(dictionaries.en).sort();
   const parameters=text=>[...text.matchAll(/\{(\w+)\}/g)].map(x=>x[1]).sort();
-  for(const locale of ['zh-CN','zh-TW']){
+  const expected=['en','zh-CN','zh-TW','fr','ja','ko','de','es','ru','vi','pt-BR','tr'];
+  assert.deepEqual(Object.keys(dictionaries).sort(),[...expected].sort());
+  for(const locale of expected){
     assert.deepEqual(Object.keys(dictionaries[locale]).sort(),keys);
-    for(const key of keys)assert.deepEqual(parameters(dictionaries[locale][key]),parameters(dictionaries.en[key]),locale+':'+key);
+    for(const key of keys){
+      assert.equal(typeof dictionaries[locale][key],'string',locale+':'+key);
+      assert.notEqual(dictionaries[locale][key].trim(),'',locale+':'+key);
+      assert.deepEqual(parameters(dictionaries[locale][key]),parameters(dictionaries.en[key]),locale+':'+key);
+    }
   }
 });
 
@@ -22,7 +28,7 @@ test('Traditional locale has safe error fallback, valid remembered toggle and UT
 });
 
 test('English is the first-use default, regardless of browser/host language',()=>{
-  for(const initial of [undefined,null,'','zh','fr']){
+  for(const initial of [undefined,null,'','zh','invalid']){
     const language=create(initial);assert.equal(language.language,'en');assert.equal(language.t('cacheTitle'),'Token usage');
   }
 });
@@ -129,4 +135,15 @@ test('status messages normalize legacy AG Pulse and Antigrative Dashboard names 
       assert.doesNotMatch(out,/AG Pulse|Antigrative/);
     }
   }
+});
+
+test('quota cycle remaining is the share of the 5h/weekly window still ahead and null when unknown or elapsed',()=>{
+  const language=create('en'),now=Date.parse('2026-10-06T08:00:00Z');
+  assert.equal(language.quotaCycleRemaining({resetAt:'2026-10-06T10:30:00Z'},'5h',now),0.5);
+  assert.equal(language.quotaCycleRemaining({resetAt:'2026-10-09T20:00:00Z'},'weekly',now),0.5);
+  assert.equal(language.quotaCycleRemaining({resetTime:'2026-10-06T08:30:00Z'},'5h',now),0.1);
+  assert.equal(language.quotaCycleRemaining({resetAt:'2026-10-07T08:00:00Z'},'5h',now),1);
+  assert.equal(language.quotaCycleRemaining({resetAt:'2026-10-06T07:59:00Z'},'5h',now),null);
+  assert.equal(language.quotaCycleRemaining({},'weekly',now),null);
+  assert.equal(language.quotaCycleRemaining(undefined,'5h',now),null);
 });

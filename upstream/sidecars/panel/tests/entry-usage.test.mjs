@@ -10,7 +10,7 @@ async function entryFixture(host,url,selection=false){
   const state={owned:true,asyncChecks:0,diskReads:0,syncs:[],snapshots:[],predicates:[],ingests:0,metricsInputs:[],relaunchCalls:[],prefs:{language:null,revision:0}};
   const apis=new Map();let snapshot,http,uiOptions;
   class Owner{token='fixture';startedAt=1;async claim(){return true;}owns(){return state.owned;}async isOwner(){state.asyncChecks++;if(state.ownerGate)await state.ownerGate;return state.owned;}watch(){}stop(){state.owned=false;}}
-  class Store{constructor(client,options){state.store=this;state.predicates.push(options.owns);}async snapshot(input){state.metricsInputs.push(input);return {connection:'live'};}dispose(){}}
+  class Store{constructor(client,options){state.store=this;state.storeOptions=options;state.predicates.push(options.owns);}setMultiAccountQuotaEnabled(v){state.multiAccountQuotaEnabled=v;}async snapshot(input){state.metricsInputs.push(input);return {connection:'live'};}dispose(){}}
   class Usage{constructor(store,ledger,options){state.predicates.push(options.owns);}async snapshot(options){state.snapshots.push(options??null);return {};}async sync(force){state.syncs.push(force);}ingestLive(){state.ingests++;}dispose(){}}
   class Ui{health={};constructor(options){snapshot=options.snapshot;uiOptions=options;}start(){}async stop(){}}
   class App{api(path,handler,method='POST'){apis.set(`${method}:${path}`,handler);apis.set(path,handler);}page(){}run(){}}
@@ -42,8 +42,9 @@ async function entryFixture(host,url,selection=false){
     'sidecar-owner.mjs':{SidecarOwner:Owner},'host-theme.mjs':{readHostTheme:async()=>({})},
     'host-orchestrator.mjs':{readHostOrchestrator:async()=>({orchestratorModel:null,orchestratorExecutorModel:null})},
     'panel-source.mjs':{panelAppSource:()=>'',panelPageSource:()=>''},
+    'i18n.cjs':{default:()=>({languages:[{code:'en',name:'English',locale:'en-GB'}],isLanguage:value=>value==='en'})},
     'updater.mjs':{AppUpdater:class{},releaseRuntimeDirectory(){}},
-    'account-manager.mjs':{AccountManager:class{constructor(options){if(options?.owns)state.predicates.push(options.owns);}async request(){return {ok:true,supported:false,accounts:[]};}dispose(){}}},
+    'account-manager.mjs':{AccountManager:class{constructor(){state.accountManagerConstructed=(state.accountManagerConstructed||0)+1;}async request(){return {ok:true,supported:false,accounts:[]};}dispose(){}}},
     'wallpaper-store.mjs':{WallpaperStore:class{async read(){return null;}async saveFromBase64(){return {ok:true,mime:'image/png',bytes:12,rev:1};}async remove(){return {ok:true};}},MAX_WALLPAPER_BYTES:4*1024*1024},
     'quota-snapshots.mjs':{extractAccountPlanTag:()=>null},
     'history.mjs':{SessionHistory:class{}},'transcript.mjs':{TranscriptReader:class{},transcriptBrainRoot:()=>''},
@@ -118,7 +119,7 @@ async function entryFixture(host,url,selection=false){
   const inactive=state.predicates.map(owns=>owns()===false);
   await state.store.onTrajectory('account','fixture',{});
   let refused=false;try{await snapshot({conversationId:'fixture',force:true,usageSync:true});}catch{refused=true;}
-  return {ordinarySyncs,ordinarySnapshots,explicitSyncs:state.syncs.slice(ordinarySyncs),explicitSnapshot:state.snapshots.at(-1),active,inactive,hotPathReads,refused,ingests:state.ingests};
+  return {ordinarySyncs,ordinarySnapshots,explicitSyncs:state.syncs.slice(ordinarySyncs),explicitSnapshot:state.snapshots.at(-1),active,inactive,hotPathReads,refused,ingests:state.ingests,accountManagerConstructed:state.accountManagerConstructed||0,bootMultiAccountQuota:state.storeOptions?.multiAccountQuotaEnabled??null,polledMultiAccountQuota:state.multiAccountQuotaEnabled??null};
 }
 
 for(const host of ['app','ide'])test(`${host} real entrypoint gates history and passes synchronous ownership predicates`,()=>{
@@ -135,6 +136,11 @@ for(const host of ['app','ide'])test(`${host} real entrypoint gates history and 
   assert.equal(value.hotPathReads,0,'ownership callbacks must not read settings from disk');
   assert.equal(value.refused,true,'superseded entrypoint must refuse new metrics/import requests');
   assert.equal(value.ingests,1,'superseded trajectory callbacks must not write usage');
+  assert.equal(value.accountManagerConstructed,0,'entrypoint must never load or construct AccountManager while accountSwitcher is Off by default');
+  if(host==='app'){
+    assert.equal(value.bootMultiAccountQuota,false,'app entrypoint must boot with multiAccountQuotaEnabled=false');
+    assert.equal(value.polledMultiAccountQuota,false,'ordinary polling with default preferences must keep multiAccountQuotaEnabled=false');
+  }
 });
 
 for(const host of ['app','preview'])test(`${host} real entrypoint keeps unknown inline selection separate from panel defaults`,()=>{

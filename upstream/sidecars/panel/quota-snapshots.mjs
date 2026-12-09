@@ -159,6 +159,12 @@ export class QuotaSnapshotStore {
     return this.loadPending;
   }
 
+  clearMemory() {
+    this.entries.clear();
+    this.loaded = false;
+    this.loadPending = null;
+  }
+
   trim() {
     if (this.entries.size <= this.maxAccounts) return;
     const sorted = [...this.entries.values()].sort((a, b) => Date.parse(b.quotaUpdatedAt) - Date.parse(a.quotaUpdatedAt));

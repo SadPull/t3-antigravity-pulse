@@ -56,11 +56,11 @@ module.exports = function createUpdateMenu({root,row,language,setMarkup,request,
  @keyframes update-spin{to{transform:rotate(360deg)}}@keyframes update-flow{from{transform:translateX(-38%) scaleX(.38)}to{transform:translateX(100%) scaleX(.38)}}@keyframes update-settle{from{transform:scale(.92);opacity:.45}to{transform:scale(1);opacity:1}}
  @media(prefers-reduced-motion:reduce){.update-dialog[data-progress=unknown] #update-progress-fill{animation:update-breathe 1200ms linear infinite;transform:scaleX(.4)}#update-icon[data-busy=true] svg{animation:update-breathe 1200ms linear infinite}#update-icon[data-complete=true] svg{animation:none}}@keyframes update-breathe{0%,100%{opacity:.45}50%{opacity:1}}
  `;root.append(css);
- const $=id=>dialog.querySelector('#'+id),zh=()=>language.language==='zh-CN'||language.language==='zh-TW',tw=()=>language.language==='zh-TW',w=(cn,en,twText)=>(tw()&&twText!==undefined)?twText:(zh()?cn:en);
+ const $=id=>dialog.querySelector('#'+id);
  let state={state:'idle'},passiveHint={available:false,latestVersion:null},disposed=false,timer=null,epoch=0,busy=false,lastRender='',meterPhase=null,meterFrame=null,meterRestoreFrame=null;
  function render(){
   const signature=JSON.stringify([language.language,state,passiveHint,busy]);if(signature===lastRender)return;lastRender=signature;
-  const triggerText=w('检查更新','Check for updates','檢查更新');
+  const triggerText=language.t('checkUpdate');
   const newerVer=(a,b)=>{const p=s=>/^(\d+)\.(\d+)\.(\d+)$/.exec(String(s||''));const x=p(a),y=p(b);if(!x||!y)return false;for(let i=1;i<=3;i++){const d=Number(x[i])-Number(y[i]);if(d)return d>0;}return false;};
   const clearedByCurrent=state.state==='current'&&!newerVer(passiveHint.latestVersion,state.latestVersion||state.currentVersion);
   const clearedByState=clearedByCurrent||['installed','reloading'].includes(state.state);
@@ -69,15 +69,15 @@ module.exports = function createUpdateMenu({root,row,language,setMarkup,request,
   const badge=button.querySelector('#check-update-badge'),verEl=button.querySelector('#check-update-ver');
   if(badge&&verEl){
    badge.hidden=!hintActive;
-   verEl.textContent=hintActive?(hintVersion?`v${hintVersion}`:w('新版本','New','新版本')):'';
+   verEl.textContent=hintActive?(hintVersion?`v${hintVersion}`:language.t('updateNewVersion')):'';
   }
   if(hintActive)button.setAttribute('data-update-available','true');else button.removeAttribute('data-update-available');
   button.querySelector('#check-update-label').textContent=triggerText;button.setAttribute('aria-label',triggerText);button.title=hintActive&&hintVersion?`${triggerText} · v${hintVersion}`:triggerText;
-  $('update-title').textContent=w('插件更新','Plugin update','外掛更新');$('update-close').setAttribute('aria-label',w('关闭','Close','關閉'));
-  const status={checking:w('正在检查…','Checking…','正在檢查…'),current:w('已是最新版本','You’re up to date','已是最新版本'),available:w('发现新版本','Update available','發現新版本'),installing:w('正在校验并安装…','Verifying and installing…','正在驗證並安裝…'),installed:w('更新已完成','Update installed','更新已完成'),reloading:w('正在重新加载…','Reloading…','正在重新載入…'),error:w('更新未完成','Update incomplete','更新未完成'),idle:w('检查更新','Check for updates','檢查更新')};
+  $('update-title').textContent=language.t('updateTitle');$('update-close').setAttribute('aria-label',language.t('settingsClose'));
+  const status={checking:language.t('updateChecking'),current:language.t('updateCurrent'),available:language.t('updateAvailable'),installing:language.t('updateInstalling'),installed:language.t('updateInstalled'),reloading:language.t('updateReloading'),error:language.t('updateIncomplete'),idle:language.t('checkUpdate')};
   $('update-status').textContent=status[state.state]||status.error;dialog.setAttribute('aria-busy',String(['checking','installing','reloading'].includes(state.state)));
   renderProgress();
-  $('update-current-label').textContent=w('当前版本','Installed','目前版本');$('update-latest-label').textContent=w('最新版本','Latest','最新版本');$('update-current').textContent=state.currentVersion?'v'+state.currentVersion:'—';$('update-latest').textContent=state.latestVersion?'v'+state.latestVersion:'—';
+  $('update-current-label').textContent=language.t('updateCurrentVersion');$('update-latest-label').textContent=language.t('updateLatestVersion');$('update-current').textContent=state.currentVersion?'v'+state.currentVersion:'—';$('update-latest').textContent=state.latestVersion?'v'+state.latestVersion:'—';
   const textWeight=s=>{let w=0;for(const ch of s)w+=/[\u2e80-\u9fff\uff00-\uffef]/.test(ch)?2:1;return w;};
   const clipInlineNodes=(tokens,maxWeight=84)=>{
    const out=[];let used=0,clipped=false;
@@ -159,7 +159,8 @@ module.exports = function createUpdateMenu({root,row,language,setMarkup,request,
    }
    if(current.lines.length)sections.push(current);
    const isCjk=s=>/[\u4e00-\u9fff]/.test(s),matchHeading=(s,re)=>re.test(s.heading);
-   const changeSec=zh()
+   // Release notes provide Chinese and English sections, independently of UI labels.
+   const changeSec=(language.language==='zh-CN'||language.language==='zh-TW')
     ?(sections.find(s=>matchHeading(s,/更新内容|更新內容/))||sections.find(s=>isCjk(s.heading)&&!/安装|安裝/.test(s.heading)))
     :(sections.find(s=>matchHeading(s,/what.?s?\s*new|what\s+changed|changes/i))||sections.find(s=>!isCjk(s.heading)&&!/install|update\s+or/i.test(s.heading)&&s.lines.some(l=>/^[-*]\s+/.test(l))));
    const rawLines=changeSec?changeSec.lines:sections.flatMap(s=>s.lines);
@@ -170,11 +171,11 @@ module.exports = function createUpdateMenu({root,row,language,setMarkup,request,
   const picked=pickNotes(state.notes);
   const notesWrap=$('update-notes-wrap'),notesEl=$('update-notes'),notesLink=$('update-notes-link');
   notesWrap.hidden=state.state!=='available'||!picked.items.length;
-  $('update-notes-label').textContent=w('更新内容','What’s new','更新內容');
+  $('update-notes-label').textContent=language.t('updateNotes');
   if(notesLink){
    const verTag=typeof state.latestVersion==='string'&&/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(state.latestVersion)?`tag/v${state.latestVersion}`:'latest';
    notesLink.href=`https://github.com/wycocoyu/agy-context-dashboard/releases/${verTag}`;
-   notesLink.textContent=w('更新日志 ↗','Changelog ↗','更新日誌 ↗');
+   notesLink.textContent=language.t('updateChangelog');
    notesLink.hidden=notesWrap.hidden;
   }
   notesEl.replaceChildren();
@@ -188,32 +189,32 @@ module.exports = function createUpdateMenu({root,row,language,setMarkup,request,
    }
    if(container)notesEl.append(container);
   }
-  const errors={network:w('连接失败，请稍后重试','Connection failed. Please retry.','連線失敗，請稍後重試'),python:w('未找到 Python','Python was not found.','找不到 Python'),verification:w('未通过安装包校验','Package verification failed.','安裝套件驗證未通過'),location:w('无法确认插件安装目录：请检查 ~/.gemini/config/plugins/antigravity-pulse 及同级目录，或在外部源码目录运行 manage.py status','Plugin installation location could not be verified. Check ~/.gemini/config/plugins/antigravity-pulse and its siblings, or run manage.py status from your source folder.','無法確認外掛安裝目錄：請檢查 ~/.gemini/config/plugins/antigravity-pulse 及同層目錄，或在外部原始碼目錄執行 manage.py status'),busy:w('已有更新正在进行','Another update is in progress.','已有更新正在進行中'),install:w('未能确认安装完成，请重新检查更新','Installation could not be confirmed. Check for updates again.','未能確認安裝完成，請重新檢查更新'),rollback:w('恢复失败，可从备份恢复','Recovery failed; a local backup is available.','還原失敗，可從本機備份還原')};
+  const errors={network:language.t('updateErrorNetwork'),python:language.t('updateErrorPython'),verification:language.t('updateErrorVerification'),location:language.t('updateErrorLocation'),busy:language.t('updateErrorBusy'),install:language.t('updateErrorInstall'),rollback:language.t('updateErrorRollback')};
   const details={
-   timeout:w('连接超时，请检查网络后重试','Connection timed out. Check your network and retry.','連線逾時，請檢查網路後重試'),
-   dns:w('无法解析 GitHub 地址，请检查网络','Could not resolve GitHub. Check your network.','無法解析 GitHub 位址，請檢查網路'),
-   certificate:w('无法验证下载连接的证书，请检查代理证书','The download certificate could not be verified. Check proxy certificate trust.','無法驗證下載連線憑證，請檢查代理憑證'),
-   proxy:w('代理连接失败，请检查代理设置','Proxy connection failed. Check proxy settings.','代理連線失敗，請檢查代理設定'),
-   http:w('GitHub 暂时拒绝下载，请稍后重试','GitHub rejected the download. Please retry later.','GitHub 暫時拒絕下載，請稍後重試'),
-   connection:w('下载连接中断，请检查网络后重试','Download connection failed. Check your network and retry.','下載連線中斷，請檢查網路後重試'),
-   permission:w('插件目录被占用或无写入权限，请关闭其他实例后重试','Plugin files are locked or not writable. Close other instances and retry.','外掛目錄被占用或無寫入權限，請關閉其他執行個體後重試'),
-   'python-version':w('需要 Python 3.10 或更新版本','Python 3.10 or newer is required.','需要 Python 3.10 或更新版本'),
-   'python-missing':w('未找到可用的 Python，请安装 Python 3.10+','No working Python found. Install Python 3.10+.','找不到可用的 Python，請安裝 Python 3.10+'),
+   timeout:language.t('updateDetailTimeout'),
+   dns:language.t('updateDetailDns'),
+   certificate:language.t('updateDetailCertificate'),
+   proxy:language.t('updateDetailProxy'),
+   http:language.t('updateDetailHttp'),
+   connection:language.t('updateDetailConnection'),
+   permission:language.t('updateDetailPermission'),
+   'python-version':language.t('updateDetailPythonVersion'),
+   'python-missing':language.t('updateDetailPythonMissing'),
    'install-location':errors.location,
-   'plugin-conflict':w('检测到同名插件目录冲突：请将多出的源码或解压目录移出 ~/.gemini/config/plugins，重新安装并完全重启 Antigravity','Duplicate plugin folder detected: move the extra source or extracted folder outside ~/.gemini/config/plugins, reinstall, and fully restart Antigravity.','偵測到同名外掛目錄衝突：請將多出的原始碼或解壓縮目錄移出 ~/.gemini/config/plugins，重新安裝並完全重新啟動 Antigravity'),
-   'non-native-location':w('当前副本运行在非标准位置：请在外部源码目录运行安装命令，并完全重启以加载 ~/.gemini/config/plugins/antigravity-pulse','Running outside the standard plugin directory: run install from an external source folder and restart to load ~/.gemini/config/plugins/antigravity-pulse.','目前副本執行於非標準位置：請在外部原始碼目錄執行安裝指令，並完全重新啟動以載入 ~/.gemini/config/plugins/antigravity-pulse'),
-   'linked-location':w('插件根目录不支持符号链接或联接点：请安装到普通目录（上层 .gemini 迁盘可保留）','Plugin root cannot be a symlink or junction: install into a regular folder (a relocated parent .gemini may stay).','外掛根目錄不支援符號連結或接合點：請安裝到一般目錄（上層 .gemini 搬移可保留）'),
-   'runtime-missing':w('当前运行目录缺少插件文件：请完全重启 Antigravity，并在外部源码目录运行 manage.py status 检查','Plugin files are missing from the running directory: fully restart Antigravity and run manage.py status from your source folder.','目前執行目錄缺少外掛檔案：請完全重新啟動 Antigravity，並在外部原始碼目錄執行 manage.py status 檢查'),
-   'plan-expired':w('更新信息已变化或过期，请重新检查更新','Update information changed or expired. Check for updates again.','更新資訊已變更或過期，請重新檢查更新'),
+   'plugin-conflict':language.t('updateDetailPluginConflict'),
+   'non-native-location':language.t('updateDetailNonNativeLocation'),
+   'linked-location':language.t('updateDetailLinkedLocation'),
+   'runtime-missing':language.t('updateDetailRuntimeMissing'),
+   'plan-expired':language.t('updateDetailPlanExpired'),
   };
-  $('update-feedback').textContent=state.state==='error'?(details[state.errorDetail]||errors[state.error]||errors.network):state.state==='available'?w('设置和统计记录将保留','Settings and statistics are retained','現有設定與統計記錄將會保留'):'';
+  $('update-feedback').textContent=state.state==='error'?(details[state.errorDetail]||errors[state.error]||errors.network):state.state==='available'?language.t('updateRetained'):'';
   const actionable=['available','installed','error'].includes(state.state);$('update-action').hidden=!actionable;$('update-action').disabled=busy;
-  $('update-action').textContent=state.state==='installed'?w('重新加载插件','Reload plugin','重新載入外掛'):state.state==='error'?w('重试','Retry','重試'):w('更新','Update','更新');
+  $('update-action').textContent=state.state==='installed'?language.t('updateReload'):state.state==='error'?language.t('updateRetry'):language.t('updateApply');
  }
  function renderProgress(){
   const progress=state.progress||{},phase=progress.phase;
   const complete=['current','available','installed'].includes(state.state),active=['checking','installing','reloading'].includes(state.state);
-  const labels={check:w('正在连接发布源','Connecting to releases','正在連線至發布來源'),download:w('正在下载更新','Downloading update','正在下載更新'),verify:w('正在校验安装包','Verifying package','正在驗證安裝套件'),extract:w('正在准备文件','Preparing files','正在準備檔案'),backup:w('正在备份当前版本','Backing up installed version','正在備份目前版本'),install:w('正在安装文件','Installing files','正在安裝檔案'),recover:w('正在恢复原版本','Restoring previous version','正在還原先前版本'),complete:w('更新完成','Update complete','更新完成')};
+  const labels={check:language.t('updatePhaseCheck'),download:language.t('updatePhaseDownload'),verify:language.t('updatePhaseVerify'),extract:language.t('updatePhaseExtract'),backup:language.t('updatePhaseBackup'),install:language.t('updatePhaseInstall'),recover:language.t('updatePhaseRecover'),complete:language.t('updatePhaseComplete')};
   const known=state.state==='installing'&&phase==='download'&&Number.isSafeInteger(progress.total)&&progress.total>0&&Number.isSafeInteger(progress.received)&&progress.received>=0&&progress.received<=progress.total;
   const fraction=known?progress.received/progress.total:complete?1:null;
   const nextMeterPhase=state.state+':'+(known?'download':phase||'unknown');
@@ -224,13 +225,13 @@ module.exports = function createUpdateMenu({root,row,language,setMarkup,request,
    $('update-progress-fill').style.transition='none';
    meterFrame=requestAnimationFrame(()=>{meterRestoreFrame=requestAnimationFrame(()=>{if(!disposed)$('update-progress-fill').style.removeProperty('transition');});});
   }
-  let label=labels[phase]||w('正在处理','Working','正在處理中');
+  let label=labels[phase]||language.t('updateWorking');
   if(state.state==='checking')label=labels.check;
-  else if(state.state==='current')label=w('检查完成','Check complete','檢查完成');
-  else if(state.state==='available')label=w('准备就绪','Ready to update','準備就緒');
+  else if(state.state==='current')label=language.t('updateCheckComplete');
+  else if(state.state==='available')label=language.t('updateReady');
   else if(state.state==='installed')label=labels.complete;
-  else if(state.state==='reloading')label=w('正在重新加载插件','Reloading plugin','正在重新載入外掛');
-  else if(state.state==='error')label=w('操作未完成，可重试','Not completed. Retry available.','操作未完成，可重試');
+  else if(state.state==='reloading')label=language.t('updateReloadingPlugin');
+  else if(state.state==='error')label=language.t('updateProgressIncomplete');
   $('update-progress-label').textContent=label;
   $('update-progress-value').textContent=known?`${(progress.received/1048576).toFixed(1)} / ${(progress.total/1048576).toFixed(1)} MB · ${Math.floor(fraction*100)}%`:complete?'100%':'';
   dialog.dataset.progress=state.state==='error'?'error':fraction===null?'unknown':'known';

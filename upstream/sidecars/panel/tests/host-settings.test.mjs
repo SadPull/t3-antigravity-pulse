@@ -55,6 +55,14 @@ function createMinimalDom() {
         },
       };
     }
+    get ownerDocument() { return doc; }
+    getBoundingClientRect() { return { left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 }; }
+    matches(selector) { return selector === ':popover-open' ? Boolean(this.popoverOpen) : matchAttr(this, selector); }
+    showPopover() { this.popoverOpen = true; }
+    hidePopover() { this.popoverOpen = false; }
+    focus() { doc.activeElement = this; }
+    scrollIntoView() {}
+    append(...nodes) { for (const node of nodes) this.appendChild(node); }
     get isConnected() {
       for (let cur = this; cur; cur = cur.parentNode) if (cur === doc.documentElement) return true;
       return false;
@@ -128,6 +136,10 @@ function createMinimalDom() {
       const idx = list.indexOf(fn);
       if (idx >= 0) list.splice(idx, 1);
     }
+    dispatchEvent(event) {
+      const ev = typeof event === 'string' ? { type: event, target: this } : { target: this, ...event };
+      for (const fn of [...(this.listeners.get(`${ev.type}:false`) || [])]) fn(ev);
+    }
     click() {
       const path = [];
       for (let cur = this; cur; cur = cur.parentElement) path.unshift(cur);
@@ -180,9 +192,38 @@ function createMinimalDom() {
     createElementNS: (_ns, tag) => new El(tag),
     getElementById: id => root.querySelector(`[id="${id}"]`),
     querySelector: sel => root.querySelector(sel),
+    addEventListener: (...args) => root.addEventListener(...args),
+    removeEventListener: (...args) => root.removeEventListener(...args),
   };
+  const windowEvents = new El('window');
+  const win = {
+    top: null, innerWidth: 1024, innerHeight: 768,
+    addEventListener: (...args) => windowEvents.addEventListener(...args),
+    removeEventListener: (...args) => windowEvents.removeEventListener(...args),
+  };
+  doc.defaultView = win;
 
-  return { doc, win: { top: null }, MO, El };
+  return { doc, win, MO, El };
+}
+
+function mountSettingsFixture(t, options = {}) {
+  const dom = createMinimalDom();
+  const { doc, win, MO, El } = dom;
+  win.top = win;
+  const shell = new El('div'), nav = new El('nav'), content = new El('div');
+  nav.setAttribute('role', 'navigation');
+  nav.setAttribute('data-testid', 'sidebar-navigation-items');
+  const nativeLink = new El('a');
+  nativeLink.setAttribute('href', '/customizations');
+  nav.append(nativeLink);
+  shell.append(nav, content);
+  doc.body.append(shell);
+  const ctrls = makeControllers();
+  const hs = createHostSettings({ ...ctrls, ...options, document: doc, window: win, MutationObserver: MO });
+  t.after(() => { hs.dispose(); ctrls.dispose(); });
+  nav.querySelector('[data-ag-pulse-settings-nav="true"]').click();
+  const panel = content.querySelector('[data-ag-pulse-settings-panel="true"]');
+  return { ...dom, ctrls, hs, panel, nativeLink };
 }
 
 function makeControllers() {
@@ -938,6 +979,170 @@ test('host-settings preserves scrollTop across settings re-renders without carry
   assert.equal(remountedScroll.scrollTop, 310, 'remounted settingsScrollEl must preserve scrollTop across pane swap');
 });
 
+test('host-settings enables hostNav bridge on embedded dashboard iframe and validates postMessage source & UUID', async t => {
+  const { doc, win, MO, El } = createMinimalDom();
+  const winListeners = new Map();
+  win.top = win;
+  win.location = {
+    pathname: '/c/11111111-2222-3333-4444-555555555555',
+    origin: 'https://127.0.0.1:50872',
+  };
+  win.addEventListener = (type, fn) => {
+    if (!winListeners.has(type)) winListeners.set(type, new Set());
+    winListeners.get(type).add(fn);
+  };
+  win.removeEventListener = (type, fn) => {
+    winListeners.get(type)?.delete(fn);
+  };
+  win.dispatchEvent = ev => {
+    for (const fn of [...(winListeners.get(ev.type) || [])]) fn(ev);
+  };
+  const ctrls = makeControllers();
+  t.after(() => ctrls.dispose());
+
+  const split = new El('div');
+  split.setAttribute('data-testid', 'sidebar-split');
+  const sidebar = new El('nav');
+  sidebar.setAttribute('role', 'navigation');
+  const navItems = new El('div');
+  navItems.setAttribute('data-testid', 'sidebar-navigation-items');
+  const navCustomizations = new El('a');
+  navCustomizations.setAttribute('href', '/customizations');
+  navCustomizations.textContent = 'Customizations';
+  navItems.appendChild(navCustomizations);
+  sidebar.appendChild(navItems);
+  const contentPane = new El('div');
+  contentPane.appendChild(new El('div'));
+  split.appendChild(sidebar);
+  split.appendChild(contentPane);
+  doc.body.appendChild(split);
+
+  const navigated = [];
+  const hs = createHostSettings({
+    ...ctrls,
+    panelUrl: 'plugin://antigravity-pulse--panel-51975/?token=abc123',
+    version: '1.0.24',
+    onNavigateConversation: cid => navigated.push(cid),
+    document: doc,
+    window: win,
+    MutationObserver: MO,
+  });
+  t.after(() => hs.dispose());
+
+  assert.equal(hs.isActive(), false);
+  navItems.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]').click();
+  assert.equal(hs.isActive(), true);
+  const frame = contentPane.querySelector('[data-ag-pulse-dashboard-frame="true"]');
+  assert.ok(frame.getAttribute('src').includes('hostNav=1'), 'iframe URL must opt into hostNav when callback is provided');
+
+  const frameWin = { postMessage() {} };
+  frame.contentWindow = frameWin;
+  const targetCid = '22222222-2222-4222-8222-222222222222';
+
+  // Spoofed source and malformed UUID must be ignored
+  win.dispatchEvent({ type: 'message', source: {}, data: { type: 'ag-pulse-navigate-conversation', conversationId: targetCid } });
+  win.dispatchEvent({ type: 'message', source: frameWin, data: { type: 'ag-pulse-navigate-conversation', conversationId: 'not-a-uuid' } });
+  assert.deepEqual(navigated, []);
+
+  // Legitimate message from embedded dashboard iframe routes to onNavigateConversation
+  win.dispatchEvent({ type: 'message', source: frameWin, data: { type: 'ag-pulse-navigate-conversation', conversationId: targetCid.toUpperCase() } });
+  assert.deepEqual(navigated, [targetCid]);
+
+  hs.deactivate();
+  assert.equal(hs.isActive(), false);
+  hs.dispose();
+  assert.equal(winListeners.get('message')?.size || 0, 0, 'dispose must remove window message listener');
+});
+
+test('host-settings reuses loaded dashboard iframe via postMessage without reloading src and flushes queued inspect on load (#244)', async t => {
+  const { doc, win, MO, El } = createMinimalDom();
+  const hostCid = '11111111-2222-3333-4444-555555555555';
+  const cidB = '22222222-2222-4222-8222-222222222222';
+  const cidC = '33333333-3333-4333-8333-333333333333';
+  win.top = win;
+  win.location = { pathname: `/c/${hostCid}`, origin: 'https://127.0.0.1:50872' };
+  const ctrls = makeControllers();
+  t.after(() => ctrls.dispose());
+
+  const split = new El('div');
+  split.setAttribute('data-testid', 'sidebar-split');
+  const sidebar = new El('nav');
+  sidebar.setAttribute('role', 'navigation');
+  const navItems = new El('div');
+  navItems.setAttribute('data-testid', 'sidebar-navigation-items');
+  const navCustomizations = new El('a');
+  navCustomizations.setAttribute('href', '/customizations');
+  navItems.appendChild(navCustomizations);
+  sidebar.appendChild(navItems);
+  const contentPane = new El('div');
+  contentPane.appendChild(new El('div'));
+  split.appendChild(sidebar);
+  split.appendChild(contentPane);
+  doc.body.appendChild(split);
+
+  const hs = createHostSettings({
+    ...ctrls,
+    panelUrl: 'plugin://antigravity-pulse--panel-51975/?token=abc123',
+    version: '1.0.24',
+    onNavigateConversation: () => {},
+    document: doc,
+    window: win,
+    MutationObserver: MO,
+  });
+  t.after(() => hs.dispose());
+
+  assert.equal(hs.openDashboardForConversation(cidB, { title: 'Worker B', focusCard: 'cache' }), true);
+  const frame = contentPane.querySelector('[data-ag-pulse-dashboard-frame="true"]');
+  assert.ok(frame);
+  const initialSrc = frame.getAttribute('src') || '';
+  assert.ok(initialSrc.includes(`inspect=${cidB}`) && initialSrc.includes('hostNav=1'));
+  let srcSetCount = 0;
+  const origSetAttribute = frame.setAttribute.bind(frame);
+  frame.setAttribute = (name, val) => {
+    if (name === 'src') srcSetCount++;
+    return origSetAttribute(name, val);
+  };
+  const posted = [];
+  frame.contentWindow = { postMessage: msg => posted.push(msg) };
+
+  // Before iframe load completes, message stays queued rather than dropped
+  assert.equal(posted.length, 0);
+  frame.dispatchEvent('load');
+  assert.equal(posted.length, 1);
+  assert.deepEqual(posted[0], {
+    type: 'ag-pulse-inspect-conversation',
+    conversationId: cidB,
+    hostConversationId: hostCid,
+    title: 'Worker B',
+    focusCard: 'cache',
+  });
+
+  // Switching to another session reuses the live iframe without mutating src
+  assert.equal(hs.openDashboardForConversation(cidC, { title: 'Worker C', focusCard: 'cache' }), true);
+  assert.equal(srcSetCount, 0, 'switching inspected session must not reload iframe src');
+  assert.equal(frame.getAttribute('src'), initialSrc);
+  assert.equal(posted.length, 2);
+  assert.deepEqual(posted[1], {
+    type: 'ag-pulse-inspect-conversation',
+    conversationId: cidC,
+    hostConversationId: hostCid,
+    title: 'Worker C',
+    focusCard: 'cache',
+  });
+
+  // Clicking sidebar Dashboard resets inspected session via postMessage without reload
+  navItems.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]').click();
+  assert.equal(srcSetCount, 0, 'direct sidebar click must reuse loaded iframe');
+  assert.equal(posted.length, 3);
+  assert.deepEqual(posted[2], {
+    type: 'ag-pulse-inspect-conversation',
+    conversationId: null,
+    hostConversationId: hostCid,
+    title: '',
+    focusCard: null,
+  });
+});
+
 test('panel app health-note distinguishes background failure reason from foreground 8MiB limit', async () => {
   const { readFile } = await import('node:fs/promises');
   const appSrc = await readFile(new URL('../app.js', import.meta.url), 'utf8');
@@ -946,3 +1151,386 @@ test('panel app health-note distinguishes background failure reason from foregro
     /collectionLimited\s*\?\s*t\(\s*snapshot\.collection\?\.reason\s*\?\s*'collectionBackgroundFailed'\s*:\s*'collectionReason'\s*\)/
   );
 });
+
+test('host-settings prioritizes mounted Remote SSH sidecar iframe over CDP-injected local panelUrl (#253)', async t => {
+  const { doc, win, MO, El } = createMinimalDom();
+  const hostCid = '11111111-2222-3333-4444-555555555555';
+  const staleCid = '99999999-9999-4999-8999-999999999999';
+  win.top = win;
+  win.location = { pathname: `/c/${hostCid}`, origin: 'https://127.0.0.1:50872' };
+  const ctrls = makeControllers();
+  t.after(() => ctrls.dispose());
+
+  const split = new El('div');
+  split.setAttribute('data-testid', 'sidebar-split');
+  const sidebar = new El('nav');
+  sidebar.setAttribute('role', 'navigation');
+  const navItems = new El('div');
+  navItems.setAttribute('data-testid', 'sidebar-navigation-items');
+  const navCustomizations = new El('a');
+  navCustomizations.setAttribute('href', '/customizations');
+  navItems.appendChild(navCustomizations);
+  sidebar.appendChild(navItems);
+  const contentPane = new El('div');
+  contentPane.appendChild(new El('div'));
+  split.appendChild(sidebar);
+  split.appendChild(contentPane);
+  doc.body.appendChild(split);
+
+  // Unrelated plugin sidecar iframe must be ignored
+  const otherSidecar = new El('iframe');
+  otherSidecar.setAttribute('data-testid', 'sidecar-iframe');
+  otherSidecar.setAttribute('src', 'plugin://other-plugin--panel-12345/?token=other_tok');
+  doc.body.appendChild(otherSidecar);
+
+  // Host-mounted Remote SSH sidecar iframe with stale query parameters
+  const remoteSidecar = new El('iframe');
+  remoteSidecar.setAttribute('data-testid', 'sidecar-iframe');
+  remoteSidecar.setAttribute(
+    'src',
+    `plugin://antigravity-pulse--panel-46649/?token=remote_tok&conversationId=${staleCid}&inspect=${staleCid}`
+  );
+  doc.body.appendChild(remoteSidecar);
+
+  const hs = createHostSettings({
+    ...ctrls,
+    panelUrl: 'plugin://antigravity-pulse--panel-29925/?token=local_tok',
+    version: '1.0.24',
+    onNavigateConversation: () => {},
+    document: doc,
+    window: win,
+    MutationObserver: MO,
+  });
+  t.after(() => hs.dispose());
+
+  navItems.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]').click();
+  const frame = contentPane.querySelector('[data-ag-pulse-dashboard-frame="true"]');
+  assert.ok(frame);
+  assert.equal(
+    frame.getAttribute('src'),
+    `plugin://antigravity-pulse--panel-46649/?token=remote_tok&conversationId=${hostCid}&hostNav=1`
+  );
+
+  // Host rotating conversationId on the right sidecar must not reload dashFrameEl
+  let srcMutations = 0;
+  const origSetAttribute = frame.setAttribute.bind(frame);
+  frame.setAttribute = (name, val) => {
+    if (name === 'src') srcMutations++;
+    return origSetAttribute(name, val);
+  };
+  remoteSidecar.setAttribute(
+    'src',
+    'plugin://antigravity-pulse--panel-46649/?token=remote_tok&conversationId=22222222-2222-4222-8222-222222222222'
+  );
+  hs.sync();
+  assert.equal(srcMutations, 0, 'conversationId rotation on host sidecar iframe must not reload dashboard frame');
+});
+
+test('host-settings refreshes dashboard iframe src when Remote SSH sidecar iframe mounts after cold-start activation (#253)', async t => {
+  const { doc, win, MO, El } = createMinimalDom();
+  const hostCid = '11111111-2222-3333-4444-555555555555';
+  win.top = win;
+  win.location = { pathname: `/c/${hostCid}`, origin: 'https://127.0.0.1:50872' };
+  const ctrls = makeControllers();
+  t.after(() => ctrls.dispose());
+
+  const split = new El('div');
+  split.setAttribute('data-testid', 'sidebar-split');
+  const sidebar = new El('nav');
+  sidebar.setAttribute('role', 'navigation');
+  const navItems = new El('div');
+  navItems.setAttribute('data-testid', 'sidebar-navigation-items');
+  const navCustomizations = new El('a');
+  navCustomizations.setAttribute('href', '/customizations');
+  navItems.appendChild(navCustomizations);
+  sidebar.appendChild(navItems);
+  const contentPane = new El('div');
+  contentPane.appendChild(new El('div'));
+  split.appendChild(sidebar);
+  split.appendChild(contentPane);
+  doc.body.appendChild(split);
+
+  const hs = createHostSettings({
+    ...ctrls,
+    panelUrl: 'plugin://antigravity-pulse--panel-29925/?token=local_tok',
+    version: '1.0.24',
+    onNavigateConversation: () => {},
+    document: doc,
+    window: win,
+    MutationObserver: MO,
+  });
+  t.after(() => hs.dispose());
+
+  // Open left-nav dashboard before right sidecar has mounted: falls back to local panelUrl
+  navItems.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]').click();
+  const frame = contentPane.querySelector('[data-ag-pulse-dashboard-frame="true"]');
+  assert.ok(frame);
+  assert.equal(
+    frame.getAttribute('src'),
+    `plugin://antigravity-pulse--panel-29925/?token=local_tok&conversationId=${hostCid}&hostNav=1`
+  );
+
+  // Right sidecar mounts later: MutationObserver triggers scan -> syncActiveContentPane -> auto-refreshes src
+  const remoteSidecar = new El('iframe');
+  remoteSidecar.setAttribute('data-testid', 'sidecar-iframe');
+  remoteSidecar.setAttribute(
+    'src',
+    'plugin://antigravity-pulse--panel-46649/?token=remote_tok&conversationId=99999999-9999-4999-8999-999999999999'
+  );
+  doc.body.appendChild(remoteSidecar);
+
+  assert.equal(
+    frame.getAttribute('src'),
+    `plugin://antigravity-pulse--panel-46649/?token=remote_tok&conversationId=${hostCid}&hostNav=1`
+  );
+});
+
+test('host-settings bridges shared preferences bidirectionally with trusted Remote SSH panel iframes without echo loops', async t => {
+  const { doc, win, MO, El } = createMinimalDom();
+  const winListeners = new Map();
+  win.top = win;
+  win.location = { pathname: '/c/11111111-2222-3333-4444-555555555555', origin: 'https://127.0.0.1:34871' };
+  win.addEventListener = (type, fn) => {
+    if (!winListeners.has(type)) winListeners.set(type, new Set());
+    winListeners.get(type).add(fn);
+  };
+  win.removeEventListener = (type, fn) => {
+    winListeners.get(type)?.delete(fn);
+  };
+  win.dispatchEvent = ev => {
+    for (const fn of [...(winListeners.get(ev.type) || [])]) fn(ev);
+  };
+
+  const ctrls = makeControllers();
+  t.after(() => ctrls.dispose());
+
+  const split = new El('div');
+  split.setAttribute('data-testid', 'sidebar-split');
+  const sidebar = new El('nav');
+  sidebar.setAttribute('role', 'navigation');
+  const navItems = new El('div');
+  navItems.setAttribute('data-testid', 'sidebar-navigation-items');
+  const navCustomizations = new El('a');
+  navCustomizations.setAttribute('href', '/customizations');
+  navItems.appendChild(navCustomizations);
+  sidebar.appendChild(navItems);
+  const contentPane = new El('div');
+  contentPane.appendChild(new El('div'));
+  split.appendChild(sidebar);
+  split.appendChild(contentPane);
+  doc.body.appendChild(split);
+
+  const otherMessages = [];
+  const otherFrameWin = { postMessage: msg => otherMessages.push(msg) };
+  const otherSidecar = new El('iframe');
+  otherSidecar.setAttribute('data-testid', 'sidecar-iframe');
+  otherSidecar.setAttribute('src', 'plugin://other-plugin--panel-12345/?token=other_tok');
+  otherSidecar.contentWindow = otherFrameWin;
+  doc.body.appendChild(otherSidecar);
+
+  const remoteSidecarMessages = [];
+  const remoteSidecarWin = { postMessage: msg => remoteSidecarMessages.push(msg) };
+  const remoteSidecar = new El('iframe');
+  remoteSidecar.setAttribute('data-testid', 'sidecar-iframe');
+  remoteSidecar.setAttribute('src', 'plugin://antigravity-pulse--panel-46649/?token=remote_tok');
+  remoteSidecar.contentWindow = remoteSidecarWin;
+  doc.body.appendChild(remoteSidecar);
+
+  let hostPrefs = null;
+  const receivedPatches = [];
+  let hs = null;
+  hs = createHostSettings({
+    ...ctrls,
+    panelUrl: 'plugin://antigravity-pulse--panel-29925/?token=local_tok',
+    version: '1.0.24',
+    getHostPreferences: () => hostPrefs,
+    onPanelPreferences: patch => {
+      receivedPatches.push(patch);
+      hostPrefs = { ...(hostPrefs || {}), ...patch, revision: (hostPrefs?.revision || 0) + 1 };
+      hs.sync();
+    },
+    document: doc,
+    window: win,
+    MutationObserver: MO,
+  });
+  t.after(() => hs.dispose());
+
+  // Before local host preferences finish hydrating, zero uninitialized defaults are pushed
+  assert.equal(remoteSidecarMessages.length, 0);
+
+  // Hydrate local preferences (including custom wallpaper that must NOT cross bridge)
+  hostPrefs = {
+    language: 'zh-CN',
+    speedStyle: 'minimal',
+    panelTheme: 'tokyo-night',
+    panelWallpaper: { type: 'custom', scrim: 68, blur: 4, cardOpacity: 82, rev: 3 },
+    revision: 10,
+  };
+  hs.sync();
+  assert.equal(remoteSidecarMessages.length, 1);
+  assert.deepEqual(remoteSidecarMessages[0], {
+    type: 'ag-pulse-host-preferences',
+    preferences: {
+      language: 'zh-CN',
+      speedStyle: 'minimal',
+      hostUiLocalization: false,
+      panelTheme: 'tokyo-night',
+    },
+  });
+  assert.equal(otherMessages.length, 0, 'unrelated plugin iframes must never receive host preferences');
+
+  // Repeated sync() without state change sends zero duplicate postMessages
+  hs.sync();
+  assert.equal(remoteSidecarMessages.length, 1);
+
+  // Open left-nav dashboard iframe so two trusted panel iframes exist simultaneously
+  navItems.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]').click();
+  const dashFrame = contentPane.querySelector('[data-ag-pulse-dashboard-frame="true"]');
+  const dashMessages = [];
+  const dashFrameWin = { postMessage: msg => dashMessages.push(msg) };
+  dashFrame.contentWindow = dashFrameWin;
+  dashFrame.dispatchEvent('load');
+  assert.equal(dashMessages.length, 1);
+  assert.equal(dashMessages[0].type, 'ag-pulse-host-preferences');
+
+  // Spoofed or unrelated iframe preference updates must be rejected
+  win.dispatchEvent({
+    type: 'message',
+    source: {},
+    data: { type: 'ag-pulse-preferences-updated', patch: { hostUiLocalization: true } },
+  });
+  win.dispatchEvent({
+    type: 'message',
+    source: otherFrameWin,
+    data: { type: 'ag-pulse-preferences-updated', patch: { hostUiLocalization: true } },
+  });
+  assert.deepEqual(receivedPatches, []);
+
+  // Clicking 汉 inside dashFrame updates host preferences, syncs sibling sidecar-iframe, and does NOT echo back to dashFrame
+  win.dispatchEvent({
+    type: 'message',
+    source: dashFrameWin,
+    data: {
+      type: 'ag-pulse-preferences-updated',
+      patch: {
+        hostUiLocalization: true,
+        panelWallpaper: { type: 'custom', rev: 9 },
+        evilKey: 'ignored',
+      },
+    },
+  });
+  assert.deepEqual(receivedPatches, [{ hostUiLocalization: true }]);
+  assert.equal(dashMessages.length, 1, 'sender iframe must not receive echo message');
+  assert.equal(remoteSidecarMessages.length, 2, 'sibling sidecar-iframe must receive updated hostUiLocalization');
+  assert.equal(remoteSidecarMessages[1].preferences.hostUiLocalization, true);
+
+  // ag-pulse-panel-ready handshake re-pushes current host preferences
+  win.dispatchEvent({ type: 'message', source: dashFrameWin, data: { type: 'ag-pulse-panel-ready' } });
+  assert.equal(dashMessages.length, 2);
+  assert.equal(dashMessages[1].preferences.hostUiLocalization, true);
+
+  for (const { code } of ctrls.language.languages) {
+    win.dispatchEvent({ type: 'message', source: dashFrameWin, data: { type: 'ag-pulse-preferences-updated', patch: { language: code } } });
+    assert.equal(receivedPatches.at(-1).language, code);
+    assert.equal(remoteSidecarMessages.at(-1).preferences.language, code);
+  }
+  const acceptedCount = receivedPatches.length;
+  for (const language of ['xx', 'fr-FR', '', null]) {
+    win.dispatchEvent({ type: 'message', source: dashFrameWin, data: { type: 'ag-pulse-preferences-updated', patch: { language } } });
+  }
+  assert.equal(receivedPatches.length, acceptedCount, 'unregistered language codes must be discarded at the bridge');
+});
+
+test('host language picker supports all twelve native names, keyboard focus, rerenders, warnings and disposal', async t => {
+  const { doc, panel, hs, ctrls, nativeLink } = mountSettingsFixture(t);
+  const trigger = () => panel.querySelector('[data-language-picker]');
+  const menu = () => panel.querySelector('[role="menu"]');
+  const key = (target, value) => {
+    const event = { key: value, composedPath: () => [target, menu(), panel], preventDefault() {}, stopImmediatePropagation() {} };
+    for (const listener of doc.documentElement.listeners.get('keydown:true') || []) listener(event);
+  };
+  assert.equal(ctrls.language.languages.length, 12);
+  assert.equal(trigger().parentElement.querySelector('.hs-row-title').textContent, ctrls.language.t('dashboardLanguage'));
+  assert.equal(panel.querySelectorAll('[data-language-picker]').length, 1);
+  assert.equal(menu().dataset.languageMenu, '');
+  const listenerCount = (doc.documentElement.listeners.get('keydown:true') || []).length;
+  const oldButton = trigger();
+  oldButton.click();
+  assert.equal(menu().matches(':popover-open'), true);
+  key(doc.activeElement, 'End');
+  assert.equal(doc.activeElement.dataset.language, 'tr');
+  key(doc.activeElement, 'Home');
+  assert.equal(doc.activeElement.dataset.language, ctrls.language.languages[0].code);
+  key(doc.activeElement, 'Escape');
+  assert.equal(menu().matches(':popover-open'), false);
+  assert.equal(doc.activeElement, oldButton);
+  hs.sync();
+  assert.equal(trigger(), oldButton, 'unchanged sync must not rebuild the picker');
+
+  for (const { code, name } of ctrls.language.languages) {
+    const oldMenu = menu();
+    trigger().click();
+    assert.equal(menu().children.length, 12);
+    menu().children.find(item => item.dataset.language === code).click();
+    await new Promise(resolve => setImmediate(resolve));
+    hs.sync();
+    assert.equal(ctrls.language.language, code);
+    assert.equal(trigger().children[0].textContent, name);
+    assert.equal(menu().children.filter(item => item.getAttribute('aria-checked') === 'true').length, 1);
+    assert.equal(menu().children.find(item => item.dataset.language === code).getAttribute('aria-checked'), 'true');
+    assert.equal(panel.querySelectorAll('[role="menu"]').length, 1);
+    assert.equal(doc.activeElement, trigger(), 'replaced settings trigger must retain keyboard focus');
+    assert.equal((doc.documentElement.listeners.get('keydown:true') || []).length, listenerCount);
+    if (oldMenu !== menu()) assert.equal(oldMenu.isConnected, false);
+  }
+
+  trigger().click();
+  nativeLink.click();
+  assert.equal(menu().matches(':popover-open'), false, 'leaving host settings closes its portaled menu');
+  hs.dispose();
+  assert.equal((doc.documentElement.listeners.get('keydown:true') || []).length, 0);
+  assert.equal((doc.documentElement.listeners.get('pointerdown:true') || []).length, 0);
+  assert.equal((doc.documentElement.listeners.get('scroll:true') || []).length, 0);
+});
+
+test('host language save failures retain warning text and localized settings label', t => {
+  const language = createDashboardI18n('fr');
+  const preferences = { error: true, choose() {} };
+  const { panel } = mountSettingsFixture(t, { language, preferences });
+  const button = panel.querySelector('[id="host-settings-language-picker"]');
+  assert.equal(button.getAttribute('data-save-failed'), 'true');
+  assert.equal(button.title, language.t('languageSaveFailed'));
+  assert.equal(button.getAttribute('aria-label'), language.t('dashboardLanguage'));
+  assert.equal(panel.querySelector('[id="host-settings-save-note"]').textContent, language.t('languageSaveFailed'));
+});
+
+test('host account dates and relative ages use each registered locale, including invalid and recent timestamps', async t => {
+  const now = Date.parse('2026-06-10T12:00:00Z');
+  t.mock.method(Date, 'now', () => now);
+  const addedAt = '2026-02-15T12:00:00Z';
+  const ages = [[5, 'minute'], [2, 'hour'], [2, 'day']];
+  const units = { minute: 60000, hour: 3600000, day: 86400000 };
+  const accounts = ages.map(([value, unit], i) => ({ id: String(i), maskedLabel: 'Account', addedAt, quotaUpdatedAt: new Date(now - value * units[unit]).toISOString(), groups: [{ name: 'Gemini' }] }));
+  accounts.push({ id: 'recent', maskedLabel: 'Recent', addedAt: 'invalid', quotaUpdatedAt: new Date(now + 60000).toISOString(), groups: [{ name: 'Gemini' }] });
+  accounts.push({ id: 'invalid', maskedLabel: 'Invalid', addedAt: 'invalid', quotaUpdatedAt: 'invalid', groups: [{ name: 'Gemini' }] });
+  const { panel, ctrls, hs } = mountSettingsFixture(t, { accountSwitcher: { enabled: true }, accounts: async () => ({ supported: true, accounts }) });
+  await new Promise(resolve => setImmediate(resolve));
+  for (const { code, locale } of ctrls.language.languages) {
+    ctrls.language.setLanguage(code);
+    hs.sync();
+    assert.equal(docNavLabel(panel.ownerDocument), `agy ${ctrls.language.t('workspaceTabDashboard')}`);
+    for (const [i, [value, unit]] of ages.entries()) {
+      const row = panel.querySelector(`[data-account-row="${i}"]`);
+      const date = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(new Date(addedAt));
+      const age = new Intl.RelativeTimeFormat(locale, { style: 'short' }).format(-value, unit);
+      assert.equal(row.querySelector('.hs-acc-sub').textContent, ctrls.language.t('accountsAddedDate', { date }), code);
+      assert.equal(row.querySelector('.hs-acc-qmeta').textContent, ctrls.language.t('accountsQuotaCachedAge', { age }), code);
+    }
+    const recent = panel.querySelector('[data-account-row="recent"]');
+    assert.equal(recent.querySelector('.hs-acc-sub'), null);
+    assert.equal(recent.querySelector('.hs-acc-qmeta').textContent, ctrls.language.t('accountsQuotaCachedAge', { age: ctrls.language.t('accountsQuotaJustNow') }));
+    assert.equal(panel.querySelector('[data-account-row="invalid"]').querySelector('.hs-acc-qmeta'), null);
+  }
+});
+
+function docNavLabel(doc) { return doc.querySelector('.ag-pulse-sidebar-nav-label').textContent; }

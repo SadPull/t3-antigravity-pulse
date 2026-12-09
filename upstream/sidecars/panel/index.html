@@ -58,7 +58,7 @@
         <div class="brand"><svg class="icon"><use href="#pulse"/></svg><span id="panel-name">Antigravity Dashboard</span><span class="connection-dot" id="connection-dot"></span><span class="version-tag" id="panel-version" hidden></span></div>
         <div class="header-controls">
           <label class="sr-only" for="quota-group"><span data-i18n="group">Quota group</span></label>
-          <button class="icon-button" id="panel-appearance-toggle" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel-appearance-popover" data-i18n="panelThemeButton" data-i18n-aria="panelAppearance" aria-label="Panel theme &amp; wallpaper" title="Panel theme &amp; wallpaper">Theme</button><button class="icon-button" id="host-i18n-toggle" type="button" data-host-i18n-toggle="true" aria-pressed="false" aria-label="Host UI Chinese" title="Enable Host UI Chinese">汉</button><button class="icon-button" id="language-toggle" type="button" data-i18n-aria="language" aria-label="Language" title="Switch to Chinese">EN</button><select id="quota-group" data-i18n-aria="group" aria-label="Quota group"><option value=""><span data-i18n="loadingQuota">Loading quota…</span></option></select>
+          <button class="icon-button" id="panel-appearance-toggle" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="panel-appearance-popover" data-i18n="panelThemeButton" data-i18n-aria="panelAppearance" aria-label="Panel theme &amp; wallpaper" title="Panel theme &amp; wallpaper">Theme</button><button class="icon-button" id="host-i18n-toggle" type="button" data-host-i18n-toggle="true" aria-pressed="false" aria-label="Host UI Chinese" title="Enable Host UI Chinese">汉</button><button id="language-toggle" type="button" data-language-picker="true" data-i18n-aria="dashboardLanguage" aria-label="Dashboard language" aria-haspopup="menu" aria-expanded="false" title="Dashboard language">English</button><select id="quota-group" data-i18n-aria="group" aria-label="Quota group"><option value=""><span data-i18n="loadingQuota">Loading quota…</span></option></select>
           <button class="icon-button" id="refresh-button" type="button" data-i18n-aria="refreshStats" aria-label="Refresh statistics" title="Refresh statistics"><svg class="icon"><use href="#refresh"/></svg></button>
         </div>
       </header>
@@ -79,6 +79,17 @@
         </div>
       </div>
     </div>
+    <section class="session-context-bar" id="session-context-bar" hidden>
+      <div class="session-context-main">
+        <span class="session-context-badge" id="session-context-badge"></span>
+        <span class="session-context-title" id="session-context-title" hidden></span>
+        <button class="panel-cid-chip" id="session-context-cid" type="button" hidden></button>
+      </div>
+      <div class="session-context-actions" id="session-context-actions" hidden>
+        <button class="mini-pill-btn session-context-jump" id="session-context-jump" type="button" hidden></button>
+        <button class="mini-pill-btn" id="session-context-reset" type="button" hidden></button>
+      </div>
+    </section>
     <section class="session-usage-overview" id="session-usage-overview" hidden>
       <div class="usage-overview-head">
         <span class="usage-overview-title" id="session-usage-scope-label" data-i18n="usageOverviewTitle">Token usage</span>
@@ -147,16 +158,17 @@
       </article>
       <article class="detail-card" id="quota-card" role="tabpanel" tabindex="0" aria-labelledby="quota-tab" hidden>
         <div class="quota-spotlight-head" id="panel-active-group"><i class="spot-dot" aria-hidden="true"></i><strong class="spot-name" id="panel-group-name">—</strong><span class="account-tier-badge" id="panel-account-badge" hidden></span><span class="mini-seg" id="panel-quota-bar-mode" role="group" data-i18n-aria="quotaBarMode" style="margin-left:auto"><button class="mini-seg-btn" type="button" data-quota-bar-mode="remaining" aria-pressed="true" data-i18n="quotaBarRemaining">Left</button><button class="mini-seg-btn" type="button" data-quota-bar-mode="used" aria-pressed="false" data-i18n="quotaBarUsed">Used</button></span><span class="pace-badge" id="panel-quota-pace" hidden><i class="pace-dot" aria-hidden="true"></i><span id="panel-quota-pace-text"></span></span></div>
+        <div class="quota-reset-row"><span class="mini-seg" id="panel-quota-reset-mode" role="group" data-i18n-aria="quotaResetMode"><button class="mini-seg-btn" type="button" data-quota-reset-mode="countdown" aria-pressed="true" data-i18n="quotaResetRelative">Countdown</button><button class="mini-seg-btn" type="button" data-quota-reset-mode="exact" aria-pressed="false" data-i18n="quotaResetExact">Exact time</button></span></div>
         <div class="quota-details">
       <section class="quota-section" id="five-details" role="region" data-i18n-aria="five" aria-label="Five-hour quota">
         <div class="quota-line"><span class="quota-name"><svg class="icon"><use href="#clock"/></svg><span data-i18n="five">Five-hour quota</span></span><span class="quota-meta"><span class="reset-countdown" id="five-countdown">—</span></span><strong class="quota-balance" id="five-balance">—</strong></div>
-        <div class="quota-track" role="progressbar" data-i18n-aria="five" aria-label="Five-hour quota remaining" id="five-track"><i class="track-actual" id="five-fill"></i></div>
+        <div class="quota-track" role="progressbar" data-i18n-aria="five" aria-label="Five-hour quota remaining" id="five-track"><i class="track-actual" id="five-fill"></i><span class="track-pace" id="five-pace" hidden></span></div>
         <div class="quota-forecast" id="five-forecast" hidden><span class="forecast-main" id="five-forecast-text"></span><span class="usage-hint" id="five-usage" hidden></span></div>
         <p class="card-footnote quota-note" id="five-note" hidden></p>
       </section>
       <section class="quota-section" id="week-details" role="region" data-i18n-aria="week" aria-label="Weekly quota">
         <div class="quota-line"><span class="quota-name"><svg class="icon"><use href="#calendar"/></svg><span id="week-quota-title" data-i18n="week">Weekly quota</span></span><span class="quota-meta"><span class="reset-countdown" id="week-countdown">—</span></span><strong class="quota-balance" id="week-balance">—</strong></div>
-        <div class="quota-track" role="progressbar" data-i18n-aria="week" aria-label="Weekly quota remaining" id="week-track"><i class="track-actual" id="week-fill"></i></div>
+        <div class="quota-track" role="progressbar" data-i18n-aria="week" aria-label="Weekly quota remaining" id="week-track"><i class="track-actual" id="week-fill"></i><span class="track-pace" id="week-pace" hidden></span></div>
         <div class="quota-forecast" id="week-forecast" hidden><span class="forecast-main" id="week-forecast-text"></span><span class="usage-hint" id="week-usage" hidden></span></div>
         <p class="card-footnote quota-note" id="week-note" hidden></p>
       </section>

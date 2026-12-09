@@ -1,10 +1,10 @@
 {
   "upstreamRepo": "wycocoyu/agy-context-dashboard",
-  "tag": "v1.0.24",
-  "version": "1.0.24",
-  "assetName": "antigrative-dashboard-1.0.24.zip",
-  "assetSha256": "dd9825570f2c8b48c9d88b68bd90d02c645597d0d9e22c144534c882510297fc",
-  "publishedAt": "2026-12-08T05:48:09Z",
-  "releaseUrl": "https://github.com/wycocoyu/agy-context-dashboard/releases/tag/v1.0.24",
-  "syncedAt": "2026-12-08T08:05:00Z"
+  "tag": "v1.0.28",
+  "version": "1.0.28",
+  "assetName": "antigrative-dashboard-1.0.28.zip",
+  "assetSha256": "02facb6d992d71bc8946c7da540b7c8b61a6df9eea86cc9ae5e11bffb0b29bcf",
+  "publishedAt": "2026-12-09T14:56:57Z",
+  "releaseUrl": "https://github.com/wycocoyu/agy-context-dashboard/releases/tag/v1.0.28",
+  "syncedAt": "2026-12-09T16:35:05Z"
 }

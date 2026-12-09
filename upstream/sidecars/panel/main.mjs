@@ -16,12 +16,12 @@ import { RuntimeUi, makeRendererSource } from '../../compat/runtime-ui.mjs';
 import { agentExecutables, isRemoteHeadlessHost, platformPaths } from '../../compat/platform.mjs';
 import { inspectHostArchive, inspectDesktopLaunch, ensureDesktopLaunchConfig } from '../../compat/launch-config.mjs';
 import { PreferencesStore } from '../../compat/preferences.mjs';
+import createI18n from '../../compat/i18n.cjs';
 import { SidecarOwner } from '../../compat/sidecar-owner.mjs';
 import { readHostTheme } from '../../compat/host-theme.mjs';
 import { readHostOrchestrator } from '../../compat/host-orchestrator.mjs';
 import { panelAppSource,panelPageSource } from './panel-source.mjs';
 import { AppUpdater, releaseRuntimeDirectory } from './updater.mjs';
-import { AccountManager } from './account-manager.mjs';
 import { WallpaperStore, MAX_WALLPAPER_BYTES } from './wallpaper-store.mjs';
 import { extractAccountPlanTag } from './quota-snapshots.mjs';
 import { scheduleHostRelaunch } from '../../compat/debug-relaunch.mjs';
@@ -37,6 +37,7 @@ import {
   normalizeRendererTrajectory,
 } from '../../compat/remote-ssh.mjs';
 
+const { isLanguage } = createI18n();
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The host starts this sidecar in sidecars/panel. Windows holds the process's
 // current directory open; release that handle before an update renames sidecars.
@@ -49,7 +50,7 @@ const paths=platformPaths();
 const ownership=process.env.ANTIGRAVITY_SIDECAR_WEB_PORT?new SidecarOwner(paths.data):null;
 let settingsCache={},settingsAt=-Infinity;
 const owns=()=>(!ownership||ownership.owns())&&settingsCache.enabled!==false;
-const store = new MetricsStore(undefined,{owns});
+const store = new MetricsStore(undefined,{owns,multiAccountQuotaEnabled:false});
 const usage=new DesktopUsage(store,undefined,{host:'app',owns});
 const auditService = new SessionAuditService(store.client);
 const insightsScanner = new InsightsScanner();
@@ -117,25 +118,72 @@ const handleWallpaperPost = async (data = {}) => {
   return { status: 400, body: { ok: false, error: 'Invalid wallpaper action' } };
 };
 const updater=new AppUpdater({pluginDir:join(HERE,'..','..'),dataDir:paths.data});
-const accountManager = new AccountManager({
-  dataDir: paths.data,
-  profileDir: paths.profile,
-  quotaSnapshots: store.quotaSnapshots,
-  getLiveActiveQuota: () => {
-    if (!store.identity || !Array.isArray(store.quota) || !store.quota.length) return null;
-    return {
-      identityHash: store.identity,
-      planTag: extractAccountPlanTag(store.accountCredits),
-      planName: store.accountCredits?.planName || null,
-      tierName: store.accountCredits?.tierName || null,
-      quotaUpdatedAt: store.quotaAt ? new Date(store.quotaAt).toISOString() : null,
-      groups: store.quota,
-    };
-  },
-  refreshActiveQuota: () => store.refreshQuota(true),
-  owns,
-  relaunch: () => relaunchHost('manual'),
+const makeDisabledAccountStatus = () => ({
+  ok: true,
+  enabled: false,
+  supported: true,
+  accounts: [],
+  currentAccountId: null,
+  restartRequired: false,
+  switchIncomplete: false,
+  uncollectedLogin: null,
+  stashedLogin: null,
+  activeLogin: null,
+  lastLoginOutcome: null,
+  activePick: null,
+  lastPickOutcome: null,
 });
+let accountManager = null;
+let accountManagerLoad = null;
+const teardownAccountManager = () => {
+  accountManagerLoad = null;
+  const active = accountManager;
+  accountManager = null;
+  active?.dispose();
+};
+const syncAccountSwitcherState = prefs => {
+  const enabled = prefs?.accountSwitcher === true;
+  store.setMultiAccountQuotaEnabled?.(enabled);
+  if (!enabled && (accountManager || accountManagerLoad)) teardownAccountManager();
+  return enabled;
+};
+const getOrCreateAccountManager = async () => {
+  if (accountManager && !accountManager.disposed) return accountManager;
+  if (!accountManagerLoad) {
+    const load = import('./account-manager.mjs').then(({ AccountManager }) => {
+      const mgr = new AccountManager({
+        dataDir: paths.data,
+        profileDir: paths.profile,
+        quotaSnapshots: store.quotaSnapshots,
+        isEnabled: () => store.multiAccountQuotaEnabled === true,
+        getLiveActiveQuota: () => {
+          if (!store.identity || !Array.isArray(store.quota) || !store.quota.length) return null;
+          return {
+            identityHash: store.identity,
+            planTag: extractAccountPlanTag(store.accountCredits),
+            planName: store.accountCredits?.planName || null,
+            tierName: store.accountCredits?.tierName || null,
+            quotaUpdatedAt: store.quotaAt ? new Date(store.quotaAt).toISOString() : null,
+            groups: store.quota,
+          };
+        },
+        refreshActiveQuota: () => store.refreshQuota(true),
+        owns,
+        relaunch: () => relaunchHost('manual'),
+      });
+      if (accountManagerLoad !== load || store.multiAccountQuotaEnabled !== true) {
+        mgr.dispose();
+        return null;
+      }
+      accountManager = mgr;
+      return mgr;
+    }).finally(() => {
+      if (accountManagerLoad === load) accountManagerLoad = null;
+    });
+    accountManagerLoad = load;
+  }
+  return accountManagerLoad;
+};
 const handleAccountRequest = async (input = {}) => {
   if (ownership && !await ownership.isOwner()) {
     return { ok: false, code: 'NOT_OWNER', error: 'Sidecar ownership changed' };
@@ -143,34 +191,19 @@ const handleAccountRequest = async (input = {}) => {
   runtimeSettings();
   const readPrefs = typeof preferences.get === 'function' ? preferences.get() : preferences.snapshot();
   const prefs = await Promise.resolve(readPrefs).catch(() => ({}));
-  if (prefs?.accountSwitcher !== true) {
-    if (accountManager.activeLogin) await accountManager.cancelAcpLogin().catch(() => {});
-    if (accountManager.activePick) accountManager.cleanupActivePick?.();
+  if (!syncAccountSwitcherState(prefs)) {
     const action = typeof input?.action === 'string' ? input.action : 'status';
-    if (action === 'status') {
-      return {
-        ok: true,
-        enabled: false,
-        supported: true,
-        accounts: [],
-        currentAccountId: null,
-        restartRequired: false,
-        switchIncomplete: false,
-        uncollectedLogin: null,
-        stashedLogin: null,
-        activeLogin: null,
-        lastLoginOutcome: null,
-        activePick: null,
-        lastPickOutcome: null,
-      };
-    }
+    if (action === 'status') return makeDisabledAccountStatus();
+    if (action === 'login-cancel') return { ok: true, cancelled: true, status: makeDisabledAccountStatus() };
     return {
       ok: false,
       code: 'ACCOUNT_SWITCHER_DISABLED',
       error: 'Local manual account switcher is turned off in Settings.',
     };
   }
-  return accountManager.request(input);
+  const mgr = await getOrCreateAccountManager();
+  if (!mgr) return makeDisabledAccountStatus();
+  return mgr.request(input);
 };
 let liveComposerModel = null;
 const remoteBackoff = createUnreachableTracker();
@@ -182,6 +215,7 @@ const metrics = async input => {
     readHostTheme({ file: paths.pluginConfig }),
     readHostOrchestrator({ file: paths.pluginConfig }),
   ]);
+  syncAccountSwitcherState(prefs);
   const liveTheme=integration.rendererTheme;
   const theme=(liveTheme?.fontFamily||liveTheme?.monoFontFamily)?{...liveTheme,...hostTheme}:hostTheme;
   const update = typeof updater?.passiveSummary==='function' ? updater.passiveSummary() : { available: false, latestVersion: null };
@@ -368,6 +402,7 @@ const sessionInsights = async input => {
     liveSummaries = store.client.reader?.summaries || liveSummaries;
   } catch {}
   const prefs = await preferences.snapshot().catch(() => null);
+  syncAccountSwitcherState(prefs);
   if (prefs?.quotaFetch !== false && !store.accountCredits) {
     try { await store.refreshQuota(false); } catch {}
   }
@@ -464,6 +499,7 @@ const integration = new RuntimeUi({
     return metrics({...input,selectLatest:false});
   },
   preferences,
+  onPreferencesSaved: saved => { syncAccountSwitcherState(saved); },
   updater,
   sessionAudit,
   handoffModels: input => listHandoffModels({ client: store.client, conversationId: input?.conversationId || null }),
@@ -547,7 +583,7 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
       sourceConversationId: data?.conversationId || null,
       goal: typeof data?.goal === 'string' ? data.goal : '',
       model: typeof data?.model === 'string' ? data.model : '',
-      locale: ['en', 'zh-CN', 'zh-TW'].includes(data?.locale) ? data.locale : 'en',
+      locale: isLanguage(data?.locale) ? data.locale : 'en',
       useSkill,
     });
   }, 'POST');
@@ -555,7 +591,7 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
   app.api('/api/request-logs', data => requestLogs({ scope: data.scope, conversationId: data.conversationId || null, model: data.model || '', role: data.role || 'all', page: data.page, pageSize: data.pageSize, force: data.force === true || data.force === '1' }), 'GET');
   app.api('/api/integration', () => integration.health, 'GET');
   app.api('/api/preferences',()=>preferences.snapshot(),'GET');
-  app.api('/api/preferences',async data=>{try{const saved=await preferences.set(data);void integration.pushPreferences?.(saved);return saved;}catch{return new Response(JSON.stringify({error:'Language preference could not be saved'}),{status:400,contentType:'application/json'});}},'POST');
+  app.api('/api/preferences',async data=>{try{const saved=await preferences.set(data);syncAccountSwitcherState(saved);void integration.pushPreferences?.(saved);return saved;}catch{return new Response(JSON.stringify({error:'Language preference could not be saved'}),{status:400,contentType:'application/json'});}},'POST');
   app.api('/api/relaunch-debug',async()=>{
     if(ownership&&!await ownership.isOwner())return new Response(JSON.stringify({error:'Sidecar ownership changed'}),{status:403,contentType:'application/json'});
     try{return await relaunchHost('manual');}
@@ -587,7 +623,7 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
   const shutdown=async()=>{
     clearTimeout(passiveUpdateBoot);clearInterval(passiveUpdateTimer);
     try { remoteBridge?.close(); } catch {}
-    accountManager.dispose();
+    teardownAccountManager();
     auditService.dispose();insightsScanner.dispose();usage.dispose();store.dispose();
     const exitTimer=setTimeout(()=>process.exit(0),2000);exitTimer.unref();
     await integration.stop();ownership.stop();process.exit(0);
@@ -612,7 +648,7 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
       if(req.method==='POST'&&sameOrigin&&String(req.headers['content-type']).startsWith('application/json')){
         let body='';
         try {for await(const chunk of req){body+=chunk;if(body.length>4096)throw new Error('Preference payload too large');}
-          const saved=await preferences.set(JSON.parse(body));void integration.pushPreferences?.(saved);res.end(JSON.stringify(saved));
+          const saved=await preferences.set(JSON.parse(body));syncAccountSwitcherState(saved);void integration.pushPreferences?.(saved);res.end(JSON.stringify(saved));
         }catch{res.writeHead(400);res.end(JSON.stringify({error:'Language preference could not be saved'}));}
         return;
       }
@@ -633,7 +669,7 @@ if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
             sourceConversationId: data?.conversationId || null,
             goal: typeof data?.goal === 'string' ? data.goal : '',
             model: typeof data?.model === 'string' ? data.model : '',
-            locale: ['en', 'zh-CN', 'zh-TW'].includes(data?.locale) ? data.locale : 'en',
+            locale: isLanguage(data?.locale) ? data.locale : 'en',
             useSkill,
           });
           res.end(JSON.stringify(result));

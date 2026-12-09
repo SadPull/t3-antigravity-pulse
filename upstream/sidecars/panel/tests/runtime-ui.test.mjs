@@ -2,6 +2,11 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import createI18n from '../../../compat/i18n.cjs';
+import { PreferencesStore } from '../../../compat/preferences.mjs';
 import { CdpConnection, RuntimeUi, validTarget, validatedInput, makeRendererSource } from '../../../compat/runtime-ui.mjs';
 
 const target = (id = 'one', port = 9123) => ({ type: 'page', url: 'https://127.0.0.1:5000/c/chat', webSocketDebuggerUrl: 'ws://127.0.0.1:' + port + '/devtools/page/' + id });
@@ -175,16 +180,37 @@ test('stopping during renderer discovery prevents a late attach', async () => {
 
 test('only trusted preference requests can persist supported language settings',async()=>{
   const {ui,connections}=fixture();const writes=[];
-  ui.preferences={get:async()=>({language:'zh-CN',revision:1}),set:async value=>{if(Object.hasOwn(value,'language')&&!['en','zh-CN'].includes(value.language)||Object.hasOwn(value,'languageGuideDismissed')&&value.languageGuideDismissed!==true||Object.hasOwn(value,'usageGuideDismissed')&&value.usageGuideDismissed!==true)throw new Error('Invalid preference');writes.push(value);return {language:'zh-CN',...value,revision:2};}};
+  ui.preferences={get:async()=>({language:'zh-CN',revision:1}),set:async value=>{if(Object.hasOwn(value,'language')&&!createI18n().isLanguage(value.language)||Object.hasOwn(value,'languageGuideDismissed')&&value.languageGuideDismissed!==true||Object.hasOwn(value,'usageGuideDismissed')&&value.usageGuideDismissed!==true)throw new Error('Invalid preference');writes.push(value);return {language:'zh-CN',...value,revision:2};}};
   await ui.tick();const connection=connections[0];
   const request=(value,context=7)=>ui.event(connection,{method:'Runtime.bindingCalled',params:{name:'__agPulseRuntimeCallV4',executionContextId:context,payload:JSON.stringify({id:10,type:'preferences',input:value})}});
-  await request({language:'en'},9);await request({language:'en',file:'other'});await request({language:'fr'});assert.deepEqual(writes,[]);
+  await request({language:'en'},9);await request({language:'en',file:'other'});await request({language:'invalid'});assert.deepEqual(writes,[]);
   await request({language:'en'});assert.deepEqual(writes,[{language:'en'}]);
   await request({languageGuideDismissed:true},9);await request({languageGuideDismissed:false});assert.equal(writes.length,1);
   await request({languageGuideDismissed:true});assert.deepEqual(writes,[{language:'en'},{languageGuideDismissed:true}]);
   await request({usageGuideDismissed:true},9);await request({usageGuideDismissed:false});assert.equal(writes.length,2);
   await request({usageGuideDismissed:true});assert.deepEqual(writes.at(-1),{usageGuideDismissed:true});
   await request({});assert.ok(connection.calls.some(call=>call.params.expression?.includes('"language":"zh-CN"')));await ui.stop();
+});
+
+test('trusted runtime bindings persist all locales and forward handoff locales without collapsing to English',async t=>{
+  const directory=await mkdtemp(join(tmpdir(),'pulse-runtime-languages-'));
+  t.after(()=>rm(directory,{recursive:true,force:true}));
+  const {ui,connections}=fixture();t.after(()=>ui.stop());
+  const file=join(directory,'preferences.json');ui.preferences=new PreferencesStore({file});
+  const handoffs=[];ui.handoffSpawn=async value=>{handoffs.push(value);return {ok:true};};
+  await ui.tick();const connection=connections[0];let id=100;
+  const request=(type,input,context=7)=>ui.event(connection,{method:'Runtime.bindingCalled',params:{name:ui.binding,executionContextId:context,payload:JSON.stringify({id:++id,type,input})}});
+  for(const {code} of createI18n().languages){
+    await request('preferences',{language:code});
+    assert.equal((await new PreferencesStore({file}).get()).language,code);
+    await request('handoff-chat',{locale:code});assert.equal(handoffs.at(-1).locale,code);
+  }
+  const saved=await ui.preferences.get();
+  for(const language of ['xx','__proto__','fr-FR',null]){
+    await request('preferences',{language});assert.deepEqual(await ui.preferences.get(),saved);
+  }
+  await request('preferences',{language:'en'},9);assert.deepEqual(await ui.preferences.get(),saved);
+  await request('handoff-chat',{locale:'xx'});assert.equal(handoffs.at(-1).locale,'en');
 });
 
 test('navigation to a remote origin cannot obtain metrics before the next discovery tick', async () => {
@@ -527,5 +553,73 @@ test('accounts binding routes sanitized actions and enforces plugin enabled guar
   assert.equal(received.length, 1, 'disabled plugin must not invoke accounts handler');
   const disEval = c.calls.findLast(x => x.method === 'Runtime.evaluate' && x.params.expression.includes('resolve(42,'));
   assert.ok(disEval.params.expression.includes('"code":"PLUGIN_DISABLED"'));
+  await ui.stop();
+});
+
+test('accounts binding enforces accountSwitcher preference gate at CDP boundary and fires onPreferencesSaved immediately', async () => {
+  const received = [];
+  const savedHooks = [];
+  let prefs = { language: 'zh-CN', accountSwitcher: false, revision: 1 };
+  const connections = [];
+  const ui = new RuntimeUi({
+    snapshot: async () => ({ connection: 'live', groups: [], speed: null }),
+    preferences: {
+      get: async () => prefs,
+      set: async patch => {
+        prefs = { ...prefs, ...patch, revision: prefs.revision + 1 };
+        return prefs;
+      },
+    },
+    onPreferencesSaved: saved => { savedHooks.push(saved.accountSwitcher); },
+    accounts: async payload => {
+      received.push(payload);
+      return { ok: true, enabled: true, supported: true, accounts: [], echo: payload.action };
+    },
+    source: 'safe-widget',
+    discover: async () => [target()],
+    enabled: () => true,
+    connect: (_, options) => { const c = new FakeConnection(options); connections.push(c); return c; },
+  });
+  await ui.tick();
+  const c = connections[0];
+
+  // 1. Default Off: neither status nor scan-local reaches this.accounts
+  await ui.event(c, {
+    method: 'Runtime.bindingCalled',
+    params: { name: ui.binding, executionContextId: 7, payload: JSON.stringify({ id: 51, type: 'accounts', input: { action: 'status' } }) },
+  });
+  await ui.event(c, {
+    method: 'Runtime.bindingCalled',
+    params: { name: ui.binding, executionContextId: 7, payload: JSON.stringify({ id: 52, type: 'accounts', input: { action: 'scan-local' } }) },
+  });
+  assert.equal(received.length, 0, 'accounts handler must never be invoked while accountSwitcher is false');
+  const offStatusEval = c.calls.findLast(x => x.method === 'Runtime.evaluate' && x.params.expression.includes('resolve(51,'));
+  const offScanEval = c.calls.findLast(x => x.method === 'Runtime.evaluate' && x.params.expression.includes('resolve(52,'));
+  assert.ok(offStatusEval.params.expression.includes('"enabled":false'));
+  assert.ok(offScanEval.params.expression.includes('"code":"ACCOUNT_SWITCHER_DISABLED"'));
+
+  // 2. Enable via preferences binding -> onPreferencesSaved fires -> accounts handler now reachable
+  await ui.event(c, {
+    method: 'Runtime.bindingCalled',
+    params: { name: ui.binding, executionContextId: 7, payload: JSON.stringify({ id: 53, type: 'preferences', input: { accountSwitcher: true } }) },
+  });
+  assert.deepEqual(savedHooks, [true]);
+  await ui.event(c, {
+    method: 'Runtime.bindingCalled',
+    params: { name: ui.binding, executionContextId: 7, payload: JSON.stringify({ id: 54, type: 'accounts', input: { action: 'status' } }) },
+  });
+  assert.equal(received.length, 1);
+
+  // 3. Disable via preferences binding -> onPreferencesSaved fires immediately with false -> blocked again
+  await ui.event(c, {
+    method: 'Runtime.bindingCalled',
+    params: { name: ui.binding, executionContextId: 7, payload: JSON.stringify({ id: 55, type: 'preferences', input: { accountSwitcher: false } }) },
+  });
+  assert.deepEqual(savedHooks, [true, false]);
+  await ui.event(c, {
+    method: 'Runtime.bindingCalled',
+    params: { name: ui.binding, executionContextId: 7, payload: JSON.stringify({ id: 56, type: 'accounts', input: { action: 'import-local' } }) },
+  });
+  assert.equal(received.length, 1, 'blocked again immediately after toggling accountSwitcher back to false');
   await ui.stop();
 });

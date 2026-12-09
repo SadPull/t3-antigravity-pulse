@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
-import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -607,6 +607,13 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
       this.classList = { add() {}, remove() {} };
     }
     get isConnected() { for (let c = this; c; c = c.parentNode) if (c === doc.documentElement) return true; return false; }
+    get ownerDocument() { return doc; }
+    matches(selector) { return selector === ':popover-open' && this.popoverOpen === true; }
+    showPopover() { this.popoverOpen = true; }
+    hidePopover() { this.popoverOpen = false; }
+    focus() { doc.activeElement = this; }
+    scrollIntoView() {}
+    getBoundingClientRect() { return { left: 0, top: 0, right: 160, bottom: 32, width: 160, height: 32 }; }
     get children() { return this.childNodes.filter(n => n.nodeType === 1); }
     get firstChild() { return this.childNodes[0] || null; }
     get nextSibling() { const i = this.parentNode?.childNodes.indexOf(this) ?? -1; return i >= 0 ? this.parentNode.childNodes[i + 1] || null : null; }
@@ -619,6 +626,7 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
     setAttribute(k, v) { this.attributes.set(k, String(v)); }
     removeAttribute(k) { this.attributes.delete(k); }
     appendChild(n) { if (n.parentNode) n.remove(); n.parentNode = n.parentElement = this; this.childNodes.push(n); return n; }
+    append(...nodes) { for (const n of nodes) this.appendChild(n); }
     insertBefore(n, ref) { if (!ref) return this.appendChild(n); if (n.parentNode) n.remove(); const i = this.childNodes.indexOf(ref); n.parentNode = n.parentElement = this; this.childNodes.splice(i < 0 ? this.childNodes.length : i, 0, n); return n; }
     removeChild(n) { const i = this.childNodes.indexOf(n); if (i >= 0) { this.childNodes.splice(i, 1); n.parentNode = n.parentElement = null; } return n; }
     remove() { this.parentNode?.removeChild(this); }
@@ -665,6 +673,10 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
     documentElement: root,
     head,
     body,
+    listeners: new Map(),
+    defaultView: { innerWidth: 1280, innerHeight: 800, addEventListener() {}, removeEventListener() {} },
+    addEventListener(type, fn) { if (!this.listeners.has(type)) this.listeners.set(type, []); this.listeners.get(type).push(fn); },
+    removeEventListener(type, fn) { const list = this.listeners.get(type) || []; const i = list.indexOf(fn); if (i >= 0) list.splice(i, 1); },
     createElement: tag => new El(tag),
     createElementNS: (_ns, tag) => new El(tag),
     getElementById: id => root.querySelector(`[id="${id}"]`),
@@ -843,6 +855,18 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
     false,
     'already-handled lastLoginOutcome must not stick across subsequent actions',
   );
+
+  // External preference sync (e.g. toggling Off from inline status-bar modal) scrubs all account UI state immediately with zero extra bridge calls
+  pane.querySelector('[data-account-action="import-local-toggle"]').click();
+  await new Promise(r => setImmediate(r));
+  assert.ok(pane.querySelector('[data-account-import-box="true"]'));
+  const countBeforeExternalOff = calls.length;
+  accountSwitcher.sync({ language: 'zh-CN', accountSwitcher: false, revision: 99 });
+  await new Promise(r => setImmediate(r));
+  assert.equal(calls.length, countBeforeExternalOff, 'external Off sync must not invoke accounts bridge');
+  assert.equal(pane.querySelector('[data-account-import-box="true"]'), null, 'import drawer unmounted on Off');
+  assert.equal(pane.querySelector('[data-account-row="bbbbbbbbbbbbbbbb"]'), null, 'account rows unmounted on Off');
+  assert.ok(pane.querySelector('[data-accounts-disabled-note="true"]'), 'disabled notice rendered on Off');
 
   hs.dispose();
 });
@@ -1261,4 +1285,128 @@ test('auth hardening: state-checked paste validation, browser shim isolation, ac
   const oldRes = await mgrOldCli.startAcpLogin();
   assert.equal(oldRes.ok, false);
   assert.equal(oldRes.code, 'CLI_LOGIN_UNSUPPORTED');
+});
+
+test('true shutoff when disabled: zero OS keychain calls, zero ~/.gemini or CLI probes, zero vault files, and immediate teardown on Off', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ag-acc-shutoff-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const home = join(dir, 'home');
+  const dataDir = join(dir, 'data');
+  await mkdir(join(home, '.gemini', 'config'), { recursive: true });
+  const credLocal = makeModernCredential({ email: 'local.secret@gmail.com', refreshToken: '1//LOCAL' });
+  await writeFile(join(home, '.gemini', 'jetski-standalone-oauth-token'), credLocal, 'utf8');
+  await writeFile(join(home, '.gemini', 'oauth_creds.json'), credLocal, 'utf8');
+  await writeFile(join(home, '.gemini', 'config', 'config.json'), JSON.stringify({ gateway: { enabled: true } }), 'utf8');
+
+  let readCount = 0;
+  let writeCount = 0;
+  let deleteCount = 0;
+  let vaultKeyCount = 0;
+  let clearVaultKeyCount = 0;
+  const baseKc = createMemoryKeychain({ initialCredential: credLocal, home });
+  const instrumentedKeychain = {
+    ...baseKc,
+    async readSecret(...args) { readCount++; return baseKc.readSecret(...args); },
+    async writeSecret(...args) { writeCount++; return baseKc.writeSecret(...args); },
+    async deleteSecret(...args) { deleteCount++; return baseKc.deleteSecret(...args); },
+    async readAntigravityCredential() { readCount++; return baseKc.readAntigravityCredential(); },
+    async writeAntigravityCredential(raw) { writeCount++; return baseKc.writeAntigravityCredential(raw); },
+    async deleteAntigravityCredential() { deleteCount++; return baseKc.deleteAntigravityCredential(); },
+    async readOrCreateVaultKey() { vaultKeyCount++; return baseKc.readOrCreateVaultKey(); },
+    clearCachedVaultKey() { clearVaultKeyCount++; baseKc.clearCachedVaultKey(); },
+  };
+
+  const existsCalls = [];
+  const spawnCalls = [];
+  let quotaListCalls = 0;
+  let refreshCalls = 0;
+  let relaunchCalls = 0;
+  let switcherEnabled = false;
+
+  const mgr = new AccountManager({
+    dataDir,
+    home,
+    platform: 'darwin',
+    keychain: instrumentedKeychain,
+    isEnabled: () => switcherEnabled,
+    quotaSnapshots: { list: async () => { quotaListCalls++; return []; } },
+    refreshActiveQuota: async () => { refreshCalls++; },
+    relaunch: async () => { relaunchCalls++; return { scheduled: true }; },
+    existsSyncImpl: p => { existsCalls.push(p); return true; },
+    spawnImpl: (file, args, options) => {
+      const child = createFakeSpawnChild();
+      spawnCalls.push({ file, args, options, child });
+      setImmediate(() => {
+        child.stdout.write('https://accounts.google.com/o/oauth2/auth?redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code&state=shutoff_st\n');
+      });
+      return child;
+    },
+  });
+  t.after(() => mgr.dispose());
+
+  // 1. Exercise EVERY public entrypoint while disabled -> 0 keychain, 0 existsSync, 0 spawn, 0 disk activity
+  const st1 = await mgr.getStatus();
+  const st2 = await mgr.request({ action: 'status' });
+  assert.equal(st1.ok, true);
+  assert.equal(st1.enabled, false);
+  assert.deepEqual(st1.accounts, []);
+  assert.equal(st2.enabled, false);
+
+  const disabledResults = await Promise.all([
+    mgr.scanLocalImport(),
+    mgr.scanLocalImport(join(home, '.gemini', 'oauth_creds.json')),
+    mgr.importLocalAccounts(),
+    mgr.pickLocalFile(),
+    mgr.importCurrent(),
+    mgr.restoreStashed(),
+    mgr.switchAccount('aaaaaaaaaaaaaaaa'),
+    mgr.removeAccount('aaaaaaaaaaaaaaaa'),
+    mgr.startAcpLogin(),
+    mgr.submitAcpLoginPaste('11111111-1111-1111-1111-111111111111', '4/code'),
+    mgr.refreshActiveAccountQuota(),
+    mgr.relaunchHost(),
+    mgr.request({ action: 'scan-local' }),
+    mgr.request({ action: 'import-local' }),
+    mgr.request({ action: 'pick-file' }),
+    mgr.request({ action: 'import-current' }),
+    mgr.request({ action: 'switch', accountId: 'aaaaaaaaaaaaaaaa' }),
+    mgr.request({ action: 'login-start' }),
+  ]);
+  for (const res of disabledResults) {
+    assert.equal(res.ok, false);
+    assert.equal(res.code, 'ACCOUNT_SWITCHER_DISABLED');
+  }
+
+  assert.equal(readCount, 0, 'zero OS keychain reads while disabled');
+  assert.equal(writeCount, 0, 'zero OS keychain writes while disabled');
+  assert.equal(deleteCount, 0, 'zero OS keychain deletes while disabled');
+  assert.equal(vaultKeyCount, 0, 'zero vault key accesses while disabled');
+  assert.equal(existsCalls.length, 0, 'zero filesystem CLI probes while disabled');
+  assert.equal(spawnCalls.length, 0, 'zero child processes spawned while disabled');
+  assert.equal(quotaListCalls, 0, 'zero multi-account quota snapshot reads while disabled');
+  assert.equal(refreshCalls, 0, 'zero active quota refresh RPCs triggered via account manager while disabled');
+  assert.equal(relaunchCalls, 0, 'zero host relaunches while disabled');
+  await assert.rejects(() => readdir(dataDir), { code: 'ENOENT' }, 'dataDir must remain completely untouched while disabled');
+
+  // 2. Turn On -> enroll + start login -> Turn Off + dispose -> kills login subprocess & wipes vault key immediately
+  switcherEnabled = true;
+  const enrolled = await mgr.importCurrent();
+  assert.equal(enrolled.ok, true);
+  const started = await mgr.startAcpLogin();
+  assert.equal(started.ok, true);
+  assert.equal(spawnCalls.length, 1);
+  assert.equal(spawnCalls[0].child.killed, false);
+
+  switcherEnabled = false;
+  mgr.dispose();
+  assert.equal(spawnCalls[0].child.killed, true, 'active agy acp --login child killed immediately on Off');
+  assert.equal(mgr.activeLogin, null);
+  assert.equal(clearVaultKeyCount >= 1, true, 'cached vault key wiped from memory on Off');
+
+  const readsAfterOff = readCount;
+  const existsAfterOff = existsCalls.length;
+  const postOffStatus = await mgr.request({ action: 'status' });
+  assert.equal(postOffStatus.enabled, false);
+  assert.equal(readCount, readsAfterOff, 'zero keychain reads after turning Off');
+  assert.equal(existsCalls.length, existsAfterOff, 'zero CLI probes after turning Off');
 });

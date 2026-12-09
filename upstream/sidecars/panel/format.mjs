@@ -233,10 +233,10 @@ function redactHandoffText(raw) {
 }
 
 export function buildHandoffSkillPrompt({ conversationId = '', goal = '', model = '', taskUrl = '', locale = 'en' } = {}) {
-  const isTw = locale === 'zh-TW', isZh = locale === 'zh-CN' || isTw;
-  const pick = (cn, en, tw) => (isTw && tw ? tw : (isZh ? cn : en));
+  const isTw = locale === 'zh-TW', isZh = locale === 'zh-CN' || isTw, isTr = locale === 'tr';
+  const pick = (cn, en, tw, tr) => (isTr && tr ? tr : (isTw && tw ? tw : (isZh ? cn : en)));
   const rawGoal = redactHandoffText(String(goal || '').replace(/[\r\n]+/g, ' ').trim()).slice(0, 320);
-  const cleanGoal = rawGoal || pick('继续', 'Continue', '繼續');
+  const cleanGoal = rawGoal || pick('继续', 'Continue', '繼續', 'Devam et');
   const cleanModel = String(model || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
   const cleanTaskUrl = redactHandoffText(String(taskUrl || '').replace(/[\r\n]+/g, ' ').trim()).slice(0, 320);
   const cid = typeof conversationId === 'string' && /^[0-9a-f-]{8,64}$/i.test(conversationId.trim()) ? conversationId.trim() : '';

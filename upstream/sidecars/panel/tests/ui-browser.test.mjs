@@ -461,19 +461,49 @@ test('font sync, scope switching and quota window reference render end-to-end in
   const localState = await evalJs(`() => {
     const ud = document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('usage-dashboard');
     const vs = ud.firstElementChild.shadowRoot;
+    const actions = [...vs.querySelectorAll('.actions button')].map(b => {
+      const r = b.getBoundingClientRect();
+      const children = [...b.children].map(c => {
+        const cr = c.getBoundingClientRect();
+        return { left: cr.left, right: cr.right, top: cr.top, bottom: cr.bottom, width: cr.width, height: cr.height };
+      });
+      return {
+        id: b.id,
+        left: r.left,
+        right: r.right,
+        top: r.top,
+        width: Math.round(r.width),
+        height: Math.round(r.height),
+        clientWidth: b.clientWidth,
+        scrollWidth: b.scrollWidth,
+        children,
+      };
+    });
     return {
       font: getComputedStyle(vs.querySelector('.page')).fontFamily,
       subtitle: vs.getElementById('subtitle').textContent,
       total: vs.querySelector('#totals .value').textContent,
       localPressed: vs.querySelector('[data-usage-scope="local"]').getAttribute('aria-pressed'),
-      actionWidths: [...vs.querySelectorAll('.actions button')].map(b => Math.round(b.getBoundingClientRect().width)),
+      actions,
     };
   }`);
   assert.ok(localState.font.includes('Georgia'), 'usage modal inherits Georgia: ' + localState.font);
   assert.ok(localState.subtitle.includes('全部流经统计'));
   assert.equal(localState.total, '33KToken');
   assert.equal(localState.localPressed, 'true');
-  assert.deepEqual(localState.actionWidths, [32, 32, 32]);
+  assert.deepEqual(localState.actions.map(b => b.id), ['locale', 'refresh', 'close']);
+  assert.equal(new Set(localState.actions.map(b => Math.round(b.top))).size, 1, 'header action buttons must align vertically');
+  assert.deepEqual(localState.actions.map(b => b.height), [32, 32, 32]);
+  const [localeBtn, refreshBtn, closeBtn] = localState.actions;
+  assert.ok(localeBtn.width > 32, 'language picker pill must expand to fit its label: ' + JSON.stringify(localeBtn));
+  assert.ok(localeBtn.scrollWidth <= localeBtn.clientWidth + 1, 'language picker label must not overflow button: ' + JSON.stringify(localeBtn));
+  assert.equal(localeBtn.children.length, 2, 'language picker should hold caption and chevron directly');
+  assert.ok(localeBtn.children[0].left >= localeBtn.left && localeBtn.children[1].right <= localeBtn.right + 0.5, 'language picker content must stay inside pill bounds');
+  assert.ok(localeBtn.children[1].left >= localeBtn.children[0].right + 4, 'language picker caption and chevron must have visible gap');
+  assert.ok(localeBtn.right + 6 <= refreshBtn.left, 'language picker must not overlap refresh button: ' + JSON.stringify({ localeBtn, refreshBtn }));
+  assert.equal(refreshBtn.width, 32);
+  assert.equal(closeBtn.width, 32);
+  assert.ok(refreshBtn.right + 6 <= closeBtn.left, 'refresh button must not overlap close button');
 
   // Toggle to Current account: optimistic thumb/pressed flip < 50ms, usageOnly < 250ms even if slowFullPoll=true
   slowFullPoll = true;
@@ -604,7 +634,7 @@ test('font sync, scope switching and quota window reference render end-to-end in
       return Math.abs(h - sum);
     }));
     const pinBefore = {
-      localeTop: vs.getElementById('locale').getBoundingClientRect().top,
+      localeTop: vs.querySelector('[data-language-picker]').getBoundingClientRect().top,
       refreshTop: vs.getElementById('refresh').getBoundingClientRect().top,
       closeTop: vs.getElementById('close').getBoundingClientRect().top,
       tabTop: vs.getElementById('details-tab').getBoundingClientRect().top,
@@ -651,7 +681,7 @@ test('font sync, scope switching and quota window reference render end-to-end in
     return {
       scrollTop: body.scrollTop,
       pinAfter: {
-        localeTop: vs.getElementById('locale').getBoundingClientRect().top,
+        localeTop: vs.querySelector('[data-language-picker]').getBoundingClientRect().top,
         refreshTop: vs.getElementById('refresh').getBoundingClientRect().top,
         closeTop: vs.getElementById('close').getBoundingClientRect().top,
         tabTop: vs.getElementById('details-tab').getBoundingClientRect().top,
@@ -710,8 +740,11 @@ test('font sync, scope switching and quota window reference render end-to-end in
   await evalJs(`() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
     sr.querySelector('[data-card="context"]').click();
-    sr.getElementById('card-language-zh-tw').click();
+    sr.querySelector('#context-card [data-language-picker]').click();
+    sr.querySelector('[data-language-menu]:popover-open [data-language="zh-TW"]').click();
   }`);
+  await waitUntil(`async () => (await (await fetch('/api/preferences')).json()).language === 'zh-TW'`, 'persist inline zh-TW');
+  assert.equal(await evalJs(`() => document.getElementById('ag-pulse-status-bar').shadowRoot.querySelector('#context-card [data-language-label]').textContent`), '繁體中文');
   await waitUntil(`() => (document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('week-usage').getAttribute('title') || '').includes('129.9M toks (約 216.2M 滿額)')`, 'zh-TW quota window label');
   const inlineRoundsTw = await evalJs(`() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
@@ -731,7 +764,13 @@ test('font sync, scope switching and quota window reference render end-to-end in
     };
   }`);
   assert.deepEqual(inlineRoundsTw, { chip: '· 1輪', pill: '1 輪 · 1 步', pillTitle: '1 輪使用者輸入 · 1 個軌跡步驟（含模型回覆、工具呼叫、命令與壓縮等） · 點擊展開或收起步數構成', chipTitle: 'Ctx 20% (100K / 512K) · 1 輪', drawerOpen: true, chipCount: 1, drawerClosed: true });
-  await evalJs(`() => document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('card-language-zh').click()`);
+  await evalJs(`() => {
+    const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
+    sr.querySelector('[data-card="context"]').click();
+    sr.querySelector('#context-card [data-language-picker]').click();
+    sr.querySelector('[data-language-menu]:popover-open [data-language="zh-CN"]').click();
+  }`);
+  await waitUntil(`async () => (await (await fetch('/api/preferences')).json()).language === 'zh-CN'`, 'persist restored inline zh-CN');
   await waitUntil(`() => (document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('week-usage').getAttribute('title') || '').includes('129.9M toks (约 216.2M 满额)')`, 'restore zh-CN');
 
   const compactCheck = await evalJs(`() => {
@@ -862,15 +901,18 @@ test('font sync, scope switching and quota window reference render end-to-end in
   await waitUntil(`() => document.getElementById('integration-note').textContent.includes('已自动配置启动入口')`, 'zh-CN debugPortReady note');
 
   await evalJs(`() => {
-    document.getElementById('language-toggle').click();
-    document.querySelector('[data-language-menu] [data-language="en"]').click();
+    document.querySelector('[data-language-picker]').click();
+    document.querySelector('[data-language-menu]:popover-open [data-language="en"]').click();
   }`);
+  await waitUntil(`async () => (await (await fetch('/api/preferences')).json()).language === 'en'`, 'persist panel en');
   await waitUntil(`() => document.getElementById('integration-note').textContent.includes('launch shortcut configured')`, 'en debugPortReady note');
 
   await evalJs(`() => {
-    document.getElementById('language-toggle').click();
-    document.querySelector('[data-language-menu] [data-language="zh-TW"]').click();
+    document.querySelector('[data-language-picker]').click();
+    document.querySelector('[data-language-menu]:popover-open [data-language="zh-TW"]').click();
   }`);
+  await waitUntil(`async () => (await (await fetch('/api/preferences')).json()).language === 'zh-TW'`, 'persist panel zh-TW');
+  assert.equal(await evalJs(`() => document.querySelector('[data-language-picker] [data-language-label]').textContent`), '繁體中文');
   await waitUntil(`() => document.getElementById('integration-note').textContent.includes('已自動設定啟動捷徑')`, 'zh-TW debugPortReady note');
 
   integrationState = { state: 'reconnecting', reason: 'debug-port-disabled', hostVersion: '2.33.0', launchConfigured: false };

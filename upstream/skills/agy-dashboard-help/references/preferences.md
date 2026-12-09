@@ -28,10 +28,11 @@ The standalone IDE extension stores its own copy in its own data directory; ask 
 
 | Key | Values | Meaning |
 | --- | --- | --- |
-| `language` | `"en"`, `"zh-CN"`, `"zh-TW"` | Dashboard language |
+| `language` | `"en"`, `"zh-CN"`, `"zh-TW"`, `"fr"`, `"ja"`, `"ko"`, `"de"`, `"es"`, `"ru"`, `"vi"`, `"pt-BR"`, `"tr"` | Dashboard language |
 | `hostUiLocalization` | `true`, `false` | Simplified Chinese overlay for the host UI |
 | `barPlacement` | `"inline"`, `"footer"`, `"topbar"` | Status bar position |
 | `barVisualStyle` | `"pill"`, `"classic"` | Status bar visual style |
+| `barGithub` | `true`, `false` | Show GitHub repository icon on hover cards (default `true`) |
 | `stripMode` | `"full"`, `"minimal"` | Full or minimal inline strip |
 | `speedStyle` | `"minimal"`, `"bolt"` | Speed card style |
 | `quotaDisplay` | `"both"`, `"auto"`, `"compact"`, `"weekly"` | Quota windows shown on bar |
@@ -67,4 +68,4 @@ The standalone IDE extension stores its own copy in its own data directory; ask 
 - Reorder chips: `{"barOrder":["context","cache","quota","speed"]}`
 - Reset custom colors: `{"barColors":{}}`
 
-CLI status line language and display flags are set at install time (`manage.py install-cli --language ... --hide-claude --show-model`); see `https://github.com/wycocoyu/agy-context-dashboard/blob/main/docs/CLI.md`. Do not run `install-cli` without user confirmation.
+CLI status line language and display flags are set at install time (`manage.py install-cli --language ... --hide-claude --show-model --reset-time exact`); see `https://github.com/wycocoyu/agy-context-dashboard/blob/main/docs/CLI.md`. Do not run `install-cli` without user confirmation.

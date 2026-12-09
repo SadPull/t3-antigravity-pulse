@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
 import {AppUpdater,runUpdateWorker,releaseRuntimeDirectory} from '../updater.mjs';
 import {EventEmitter} from 'node:events';
+import {createRequire} from 'node:module';
 
 async function setup(t,run){const directory=await mkdtemp(join(tmpdir(),'ag-updater-'));t.after(()=>rm(directory,{recursive:true,force:true}));await writeFile(join(directory,'plugin.json'),JSON.stringify({name:'antigravity-pulse',version:'0.8.6'}));return {directory,service:new AppUpdater({pluginDir:directory,dataDir:directory,run})};}
 
@@ -364,7 +365,7 @@ test('update dialog renders concise safe markdown by language and clears passive
  globalThis.requestAnimationFrame=()=>1;
  globalThis.cancelAnimationFrame=()=>{};
  try{
-  const root=makeEl('div'),row=makeEl('div'),language={language:'zh-CN'};
+  const root=makeEl('div'),row=makeEl('div'),language=createRequire(import.meta.url)('../../../compat/i18n.cjs')('zh-CN');
   const sampleNotes=[
    '## 更新内容',
    '- **适配 `2.34.0+` 凭据**：自动从 `~/.gemini` 读取，并兼容 [说明](https://example.com/doc) 与超长补充说明用于验证自动摘要截断不会遗留半截反引号或加粗标记从而影响弹出卡片排版体验。',
@@ -392,7 +393,7 @@ test('update dialog renders concise safe markdown by language and clears passive
   assert.equal(notes.querySelectorAll('a').length,1);
   assert.ok(notes.textContent.includes('…'),'long bullets are trimmed cleanly');
   assert.equal(dialog.querySelector('#update-notes-link').href,'https://github.com/wycocoyu/agy-context-dashboard/releases/tag/v0.9.6');
-  language.language='en';menu.localize();
+  language.setLanguage('en');menu.localize();
   assert.ok(notes.textContent.includes('Daemon auth:'),'switching to English selects English section');
   assert.equal(notes.textContent.includes('适配'),false);
   mode='current';

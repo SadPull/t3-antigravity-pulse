@@ -22,8 +22,9 @@ const LOCAL_SCOPE = createHash('sha256').update('ag-pulse:local-unauthenticated'
 const BACKGROUND_RECHECK_MS=5*60*1000, BACKGROUND_MANUAL_COOLDOWN_MS=10*1000;
 const settledStatus=s=>/IDLE|DONE|COMPLETED|CANCELLED|CANCELED|STOPPED|FAILED|ERROR/.test(String(s||''));
 export class MetricsStore {
-  constructor(client = new AntigravityClient(), { history = new SessionHistory(), quotaSnapshots = undefined, onTrajectory = null, onBackgroundResult = null, background = undefined, transcripts = new TranscriptReader(), owns=()=>true, orchestratorSettings = null, maxSessions = 32 } = {}) {
+  constructor(client = new AntigravityClient(), { history = new SessionHistory(), quotaSnapshots = undefined, multiAccountQuotaEnabled = true, onTrajectory = null, onBackgroundResult = null, background = undefined, transcripts = new TranscriptReader(), owns=()=>true, orchestratorSettings = null, maxSessions = 32 } = {}) {
     this.client = client; this.history = history; this.onTrajectory=onTrajectory; this.onBackgroundResult=onBackgroundResult; this.transcripts=transcripts; this.owns=owns; this.orchestratorSettings=orchestratorSettings;
+    this.multiAccountQuotaEnabled = multiAccountQuotaEnabled !== false;
     this.quotaSnapshots = quotaSnapshots === undefined
       ? new QuotaSnapshotStore({ directory: history?.directory ? dirname(history.directory) : null, owns: () => this.owned() })
       : quotaSnapshots;
@@ -42,6 +43,12 @@ export class MetricsStore {
     });
   }
   storageScope(identity = this.identity) { return identity || LOCAL_SCOPE; }
+  setMultiAccountQuotaEnabled(enabled) {
+    const next = enabled === true;
+    if (this.multiAccountQuotaEnabled === next) return;
+    this.multiAccountQuotaEnabled = next;
+    if (!next) this.quotaSnapshots?.clearMemory?.();
+  }
   quota = null;
   quotaAt = 0;
   quotaPending = null;
@@ -138,13 +145,13 @@ export class MetricsStore {
       if (!this.owned() || epoch !== this.epoch || identity !== this.identity) throw new Error('后台已重新连接，请等待刷新');
       this.quota = quotaMetrics(response);
       this.quotaAt = Date.now();
-      if (identity && this.quotaSnapshots && this.quota?.length) {
+      if (this.multiAccountQuotaEnabled && identity && this.quotaSnapshots && this.quota?.length) {
         void this.quotaSnapshots.save(identity, {
           label: this.accountLabel,
           groups: this.quota,
           accountCredits: this.accountCredits,
           quotaUpdatedAt: new Date(this.quotaAt).toISOString(),
-        }, { isCurrent: () => this.owned() && epoch === this.epoch && identity === this.identity }).catch(() => {});
+        }, { isCurrent: () => this.multiAccountQuotaEnabled && this.owned() && epoch === this.epoch && identity === this.identity }).catch(() => {});
       }
     })().finally(() => { this.quotaPending = null; });
     return this.quotaPending;
@@ -587,7 +594,7 @@ export class MetricsStore {
       tierName: this.accountCredits?.tierName || null,
       planTag: extractAccountPlanTag(this.accountCredits),
     } : null;
-    const accountQuotas = quotaFetch !== false && this.quotaSnapshots
+    const accountQuotas = this.multiAccountQuotaEnabled && quotaFetch !== false && this.quotaSnapshots
       ? await this.quotaSnapshots.list(
           this.identity,
           this.identity && this.quota?.length && this.quotaAt
@@ -607,15 +614,18 @@ export class MetricsStore {
     const runningSessions = includeLiveSessions
       ? buildRunningSessions({ summaries: this.summaries, sessions: this.sessions, tailCache: this.liveTailCache })
       : [];
+    const conversationTitle = targetId
+      ? (this.summaries.find(item => String(item?.id || '').toLowerCase() === targetId)?.title || null)
+      : null;
     return {
       connection, error, sessionError, collection, serverTime: new Date().toISOString(),
       quotaUpdatedAt: this.quotaAt ? new Date(this.quotaAt).toISOString() : null,
       account, accountQuotas,
-      groups: this.quota || [], accountCredits: this.accountCredits || null, speed, conversations: selectLatest === false ? [] : this.summaries,
+      groups: this.quota || [], accountCredits: this.accountCredits || null, speed, conversationTitle, conversations: selectLatest === false ? [] : this.summaries,
       runningSessions,
       persistenceError: this.persistenceError,
       source: 'Antigravity local API',
     };
   }
-  dispose(){this.disposed=true;this.background?.dispose();this.delegated.dispose();this.transcripts?.reset();this.hostContextCache.dispose();this.hostContextPending.clear();this.hostContextFailedAt.clear();this.archivedCache.dispose();this.archivedPending.clear();this.liveTailCache.clear();this.liveTailPending.clear();this.sessions.clear();this.epoch++;}
+  dispose(){this.disposed=true;this.quotaSnapshots?.clearMemory?.();this.background?.dispose();this.delegated.dispose();this.transcripts?.reset();this.hostContextCache.dispose();this.hostContextPending.clear();this.hostContextFailedAt.clear();this.archivedCache.dispose();this.archivedPending.clear();this.liveTailCache.clear();this.liveTailPending.clear();this.sessions.clear();this.epoch++;}
 }

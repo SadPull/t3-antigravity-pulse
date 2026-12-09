@@ -787,6 +787,32 @@ function credentialsMatchReadBack(actual, expected) {
   return Boolean(rtActual && rtExpected && rtActual === rtExpected);
 }
 
+export function makeDisabledAccountStatus() {
+  return {
+    ok: true,
+    enabled: false,
+    supported: true,
+    accounts: [],
+    currentAccountId: null,
+    restartRequired: false,
+    switchIncomplete: false,
+    uncollectedLogin: null,
+    stashedLogin: null,
+    activeLogin: null,
+    lastLoginOutcome: null,
+    activePick: null,
+    lastPickOutcome: null,
+  };
+}
+
+function makeDisabledAccountError() {
+  return {
+    ok: false,
+    code: 'ACCOUNT_SWITCHER_DISABLED',
+    error: 'Local manual account switcher is turned off in Settings.',
+  };
+}
+
 export class AccountManager {
   constructor({
     dataDir,
@@ -796,6 +822,7 @@ export class AccountManager {
     env = process.env,
     keychain = null,
     quotaSnapshots = null,
+    isEnabled = () => true,
     getLiveActiveQuota = null,
     refreshActiveQuota = null,
     owns = () => true,
@@ -817,6 +844,7 @@ export class AccountManager {
     this.env = env;
     this.keychain = keychain || createOsKeychainAdapter({ platform, home, env, profileDir });
     this.quotaSnapshots = quotaSnapshots;
+    this.isEnabled = () => !this.disposed && isEnabled() === true;
     this.getLiveActiveQuota = getLiveActiveQuota;
     this.refreshActiveQuota = refreshActiveQuota;
     this.owns = () => owns() === true;
@@ -919,6 +947,7 @@ export class AccountManager {
   }
 
   async buildStatus({ persistActiveRefresh = false } = {}) {
+    if (!this.isEnabled()) return makeDisabledAccountStatus();
     const [cliAvailable, gatewayInUse] = await Promise.all([
       Promise.resolve(Boolean(this.resolveCli())),
       detectGatewayInUse({ home: this.home, env: this.env }),
@@ -1172,6 +1201,7 @@ export class AccountManager {
 
   importCurrent() {
     return this.enqueue(async () => {
+      if (!this.isEnabled()) return makeDisabledAccountError();
       if (!this.keychain?.supported) return { ok: false, code: 'KEYCHAIN_UNSUPPORTED', error: 'OS keychain unsupported' };
       const liveRaw = await this.keychain.readAntigravityCredential();
       if (!liveRaw || isLoggedOutMetadataJson(liveRaw)) {
@@ -1189,6 +1219,7 @@ export class AccountManager {
 
   restoreStashed(stashId = null) {
     return this.enqueue(async () => {
+      if (!this.isEnabled()) return makeDisabledAccountError();
       if (!this.keychain?.supported) return { ok: false, code: 'KEYCHAIN_UNSUPPORTED', error: 'OS keychain unsupported' };
       const vault = await this.readVault();
       const stashes = vault.loginStashes || [];
@@ -1211,6 +1242,7 @@ export class AccountManager {
 
   switchAccount(accountId) {
     return this.enqueue(async () => {
+      if (!this.isEnabled()) return makeDisabledAccountError();
       if (typeof accountId !== 'string' || !ACCOUNT_ID_RE.test(accountId)) {
         return { ok: false, code: 'INVALID_ACCOUNT_ID', error: 'Invalid account identifier' };
       }
@@ -1345,6 +1377,7 @@ export class AccountManager {
 
   removeAccount(accountId) {
     return this.enqueue(async () => {
+      if (!this.isEnabled()) return makeDisabledAccountError();
       if (typeof accountId !== 'string' || !ACCOUNT_ID_RE.test(accountId)) {
         return { ok: false, code: 'INVALID_ACCOUNT_ID', error: 'Invalid account identifier' };
       }
@@ -1384,6 +1417,7 @@ export class AccountManager {
   async cleanupActiveLogin({ restoreBackup = true } = {}) {
     const flow = this.activeLogin;
     if (!flow) return;
+    if (this.activeLogin === flow) this.activeLogin = null;
     clearTimeout(flow.ttlTimer);
     try {
       if (flow.child && !flow.child.killed && flow.child.exitCode === null) {
@@ -1391,11 +1425,11 @@ export class AccountManager {
       }
     } catch {}
     if (restoreBackup) await this.restoreLoginBackup(flow);
-    if (this.activeLogin === flow) this.activeLogin = null;
   }
 
   startAcpLogin() {
     return this.enqueue(async () => {
+      if (!this.isEnabled()) return makeDisabledAccountError();
       if (!this.keychain?.supported) {
         return { ok: false, code: 'KEYCHAIN_UNSUPPORTED', error: 'OS keychain unsupported', status: await this.buildStatus() };
       }
@@ -1602,7 +1636,9 @@ export class AccountManager {
   }
 
   async submitAcpLoginPaste(flowId, rawInput) {
+    if (!this.isEnabled()) return makeDisabledAccountError();
     const prep = await this.enqueue(async () => {
+      if (!this.isEnabled()) return makeDisabledAccountError();
       if (typeof flowId !== 'string' || !FLOW_ID_RE.test(flowId)) {
         return { ok: false, code: 'INVALID_FLOW_ID', error: 'Invalid login flow identifier' };
       }
@@ -1663,6 +1699,7 @@ export class AccountManager {
   }
 
   async refreshActiveAccountQuota() {
+    if (!this.isEnabled()) return makeDisabledAccountError();
     if (typeof this.refreshActiveQuota !== 'function') {
       return { ok: false, code: 'QUOTA_REFRESH_UNAVAILABLE', error: 'Local active quota refresh is unavailable', status: await this.buildStatus() };
     }
@@ -1680,6 +1717,7 @@ export class AccountManager {
   }
 
   async relaunchHost() {
+    if (!this.isEnabled()) return makeDisabledAccountError();
     if (typeof this.relaunch !== 'function') {
       return { ok: false, scheduled: false, reason: 'relaunch-unavailable' };
     }
@@ -1719,6 +1757,7 @@ export class AccountManager {
   }
 
   async scanLocalImport(rawPath = null) {
+    if (!this.isEnabled()) return makeDisabledAccountError();
     if (!this.keychain?.supported) {
       return { ok: false, code: 'KEYCHAIN_UNSUPPORTED', error: 'OS keychain unsupported' };
     }
@@ -1765,6 +1804,7 @@ export class AccountManager {
 
   importLocalAccounts({ path: rawPath = null, accountIds = null } = {}) {
     return this.enqueue(async () => {
+      if (!this.isEnabled()) return makeDisabledAccountError();
       if (!this.keychain?.supported) {
         return { ok: false, code: 'KEYCHAIN_UNSUPPORTED', error: 'OS keychain unsupported' };
       }
@@ -1838,6 +1878,7 @@ export class AccountManager {
   }
 
   async pickLocalFile() {
+    if (!this.isEnabled()) return makeDisabledAccountError();
     if (!this.keychain?.supported) {
       return { ok: false, code: 'KEYCHAIN_UNSUPPORTED', error: 'OS keychain unsupported' };
     }
@@ -1922,6 +1963,15 @@ export class AccountManager {
       return { ok: false, code: 'INVALID_REQUEST', error: 'Invalid account request' };
     }
     const action = typeof input.action === 'string' ? input.action : 'status';
+    if (!this.isEnabled()) {
+      if (action === 'status') return makeDisabledAccountStatus();
+      if (action === 'login-cancel') {
+        this.cleanupActivePick();
+        await this.cleanupActiveLogin({ restoreBackup: true });
+        return { ok: true, cancelled: true, status: makeDisabledAccountStatus() };
+      }
+      return makeDisabledAccountError();
+    }
     const handlers = {
       status: () => this.getStatus(),
       'import-current': () => this.importCurrent(),
